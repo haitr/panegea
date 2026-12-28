@@ -179,6 +179,10 @@ impl App {
                 if let Some(p) = self.panes.get_mut(&id) {
                     p.output(&data);
                     self.clipboard.extend(p.take_clipboard());
+                    // Each new line now drops the oldest, which shifts the row numbers a selection is made of.
+                    if p.screen().scrollback_len() >= self.cfg.scrollback && self.selection.is_some_and(|(s, _)| s == id) {
+                        self.selection = None;
+                    }
                 }
             }
             PaneEvent::Exit(id, 0) => self.close(id),
@@ -254,7 +258,9 @@ impl App {
     }
 
     pub fn key(&mut self, ev: KeyEvent) {
-        if ev.kind == KeyEventKind::Release {
+        // The kitty keyboard protocol also reports modifiers and locks pressed alone: the Shift of a capital Y is no key.
+        let alone = matches!(ev.code, KeyCode::Modifier(_) | KeyCode::CapsLock | KeyCode::NumLock | KeyCode::ScrollLock);
+        if alone || ev.kind == KeyEventKind::Release {
             return;
         }
         if let Some(p) = self.popup.take() {
@@ -282,6 +288,7 @@ impl App {
         self.focused().key(&ev);
     }
 
+    /// With a popup or Mod mode open the text cannot be meant for a program, so it is ignored.
     pub fn paste(&mut self, text: &str) {
         if self.popup.is_none() && self.mod_since.is_none() {
             self.selection = None;

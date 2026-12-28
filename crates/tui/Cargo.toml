@@ -7,7 +7,6 @@ edition.workspace = true
 tui-workspace-core.workspace = true
 anyhow.workspace = true
 ratatui.workspace = true
-unicode-width.workspace = true
 vt100.workspace = true
 
 [target.'cfg(windows)'.dependencies]

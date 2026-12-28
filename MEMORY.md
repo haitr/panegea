@@ -12,9 +12,11 @@
 - Shell exit 0 closes the panel, another code keeps it. Bordered boxes. Hover focuses. Live splits are not saved.
 
 - The terminal's own clear (Windows Terminal ClearBuffer) clears only the focused panel: `platform/windows.rs` polls whether our left border vanished from the console buffer, then the rest is redrawn. Why: terminals send no event for it, and the user wanted the clear caught, not the key (a keyboard hook was built and dropped).
-- OS code lives in `platform/`, terminal-specific code in `hosts/`, one file each. Why: the user will test and extend Ghostty and kitty (macOS, Linux) later and wants one place per system. Nothing was tried in those terminals yet.
+- OS code lives in `platform/`, terminal-specific code in `hosts/`, one file each. Why: the user will test and extend Ghostty and kitty (macOS, Linux) later and wants one place per system. Ghostty 1.4 on Linux: the user went through the checklist (now `CHECKLIST.md`) by hand, all fine (2026-12-29); kitty and macOS are untried.
 - Ghostty ignores its own `clear_screen` while a full-screen program runs (read in its source, 2026-12), so clearing there is Mod then `k`.
 - Installed command is `workspace`; crate, exe in `target/`, config folder and `.tui-workspace.toml` keep the long name. Why: the user finds `tui-workspace` too long to type.
+- `Cargo.lock` stays ignored by git. Why: the user's choice (2026-12-29), knowing that a fresh clone then builds with untested newer versions.
+- Mod hints that do not fit take a second row over the panels' last line, never more. Why: no program is resized, all hints stay visible (user's choice, 2026-12-29), and `watch_wiped` on Windows needs the left borders.
 
 ## Gotchas
 - crossterm on Windows never reports lone modifiers, so `platform/windows.rs` polls `GetAsyncKeyState` while the window has focus. Why: checked on the user's machine, 12 of 12 taps caught, Ctrl+Shift+F and unfocused taps ignored.

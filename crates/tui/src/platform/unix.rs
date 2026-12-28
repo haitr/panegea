@@ -1,7 +1,7 @@
 //! macOS and Linux: the terminal reports everything itself. A tapped Mod key needs every key's press and release, which
 //! only the kitty keyboard protocol gives (kitty, Ghostty, WezTerm, foot); an ordinary Mod key works in any terminal.
 //!
-//! Not tried in a real terminal yet. To check first: Korean and other input methods while the protocol is on.
+//! Tried by hand in Ghostty on Linux only: taps, pastes, the mouse and Korean input work while the protocol is on.
 //! Not possible here: noticing that the terminal wiped the window (`Msg::Cleared`); Mod then `k` clears a panel.
 use super::{Drawn, Focused, forward};
 use crate::hosts::Host;
@@ -9,6 +9,7 @@ use crate::{Msg, tap::Tap};
 use anyhow::{Result, bail};
 use ratatui::crossterm::event::{
     self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags as K, ModifierKeyCode as M,
+    MouseEventKind,
 };
 use ratatui::crossterm::{execute, terminal};
 use std::io::stdout;
@@ -56,8 +57,8 @@ pub fn read_input(tx: SyncSender<Msg>, focused: Focused, key: ModKey) {
         ModKey::Key(_) => None,
     };
     while let Ok(ev) = event::read() {
-        if let (Some(t), Event::Key(k)) = (&mut taps, &ev)
-            && t.step(k)
+        if let Some(t) = &mut taps
+            && t.event(&ev)
             && tx.send(Msg::ModTap).is_err()
         {
             return;
@@ -80,6 +81,18 @@ impl KeyTaps {
         Self { want, held: KeyModifiers::NONE, tap: Tap::default() }
     }
 
+    /// The terminal keeps the last key of its own shortcuts, so Ctrl+Shift+V looks like a tap. What such a shortcut
+    /// causes (a paste, the focus gone along with the releases) starts the tap over, and so does a mouse button.
+    fn event(&mut self, ev: &Event) -> bool {
+        match ev {
+            Event::Key(k) => return self.step(k),
+            Event::Paste(_) | Event::FocusLost => *self = Self::new(self.want),
+            Event::Mouse(m) if matches!(m.kind, MouseEventKind::Down(_)) => *self = Self::new(self.want),
+            _ => {}
+        }
+        false
+    }
+
     fn step(&mut self, ev: &KeyEvent) -> bool {
         let m = match ev.code {
             KeyCode::Modifier(M::LeftShift | M::RightShift) => KeyModifiers::SHIFT,
@@ -96,6 +109,7 @@ impl KeyTaps {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::crossterm::event::{MouseButton, MouseEvent};
 
     #[test]
     fn taps_in_key_events() {
@@ -108,5 +122,23 @@ mod tests {
         assert_eq!(hits(&[(ctrl, Press), (shift, Press), (ctrl, Release), (shift, Release)]), 1);
         assert_eq!(hits(&[(ctrl, Press), (shift, Press), (f, Press), (f, Release), (shift, Release), (ctrl, Release)]), 0);
         assert_eq!(hits(&[(ctrl, Press), (ctrl, Release), (shift, Press), (shift, Release)]), 0);
+    }
+
+    #[test]
+    fn terminal_shortcuts_are_no_taps() {
+        use KeyEventKind::{Press, Release};
+        let key = |m, kind| Event::Key(KeyEvent::new_with_kind(KeyCode::Modifier(m), KeyModifiers::NONE, kind));
+        let press = [key(M::LeftControl, Press), key(M::LeftShift, Press)];
+        let release = [key(M::LeftShift, Release), key(M::LeftControl, Release)];
+        let click = MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: 0, row: 0, modifiers: KeyModifiers::NONE };
+        for between in [Event::Paste("x".into()), Event::FocusLost, Event::Mouse(click)] {
+            let mut t = KeyTaps::new(KeyModifiers::CONTROL | KeyModifiers::SHIFT);
+            let mut hits = |evs: &[Event]| evs.iter().filter(|e| t.event(e)).count();
+            assert_eq!(hits(&press) + hits(std::slice::from_ref(&between)), 0);
+            if between != Event::FocusLost {
+                assert_eq!(hits(&release), 0, "{between:?}");
+            } // else the releases went to another window
+            assert_eq!(hits(&press) + hits(&release), 1, "the next real tap after {between:?}");
+        }
     }
 }

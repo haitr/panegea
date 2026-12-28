@@ -10,7 +10,7 @@ mod tap;
 mod tests;
 
 use anyhow::Result;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
 use ratatui::crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use ratatui::crossterm::{execute, queue};
 use std::io::Write;
@@ -91,7 +91,7 @@ impl Ui {
             }
             Msg::Pane(ev) => self.app.event(ev),
             Msg::Input(Event::Key(k)) => self.app.key(k),
-            Msg::Input(Event::Paste(s)) => self.paste(&s),
+            Msg::Input(Event::Paste(s)) => self.app.paste(&s),
             Msg::Input(Event::Mouse(m)) => {
                 if m.row == self.bar && m.kind == MouseEventKind::Down(MouseButton::Left) && self.app.popup.is_none() {
                     if let Some(&(i, ..)) = self.tabs.iter().find(|(_, a, b)| (*a..*b).contains(&m.column)) {
@@ -102,15 +102,6 @@ impl Ui {
                 }
             }
             Msg::Input(_) => {}
-        }
-    }
-
-    /// With a popup or Mod mode open the text cannot be meant for a program: only its first key counts.
-    fn paste(&mut self, s: &str) {
-        if self.app.popup.is_none() && self.app.mod_since.is_none() {
-            self.app.paste(s);
-        } else if let Some(c) = s.chars().next().filter(|c| !c.is_control()) {
-            self.app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
         }
     }
 }

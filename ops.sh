@@ -7,24 +7,16 @@
 #   ./ops.sh usage                            show this help
 #   ./ops.sh a + b                            chain: run in order, stop at the first failure
 set -euo pipefail
-if [[ "$*" == *+* ]]; then
+step=() chain=
+run_step() {
+  ((${#step[@]})) || return 0
+  bash "$0" "${step[@]}" || { echo "Stopped: '${step[*]}' failed." >&2; exit 1; }
   step=()
-  run_step() {
-    ((${#step[@]})) || return 0
-    bash "$0" "${step[@]}" || { echo "Stopped: '${step[*]}' failed." >&2; exit 1; }
-    step=()
-  }
-  for a in "$@"; do
-    while [[ "$a" == *+* ]]; do
-      [ -n "${a%%+*}" ] && step+=("${a%%+*}")
-      run_step
-      a="${a#*+}"
-    done
-    [ -n "$a" ] && step+=("$a")
-  done
-  run_step
-  exit 0
-fi
+}
+for a in "$@"; do
+  if [[ "$a" == + ]]; then chain=1; run_step; else step+=("$a"); fi
+done
+if [ -n "$chain" ]; then run_step; exit 0; fi
 # No cd: `run` must open the project file of the folder the caller is in.
 root="$(cd "$(dirname "$0")" && pwd)"
 manifest="$root/Cargo.toml"
@@ -68,7 +60,10 @@ case "$cmd" in
     bash "$0" pack
     dest="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/bin"
     mkdir -p "$dest"
+    # A running program cannot be overwritten, but it can be renamed.
+    if [ -e "$dest/$command" ]; then mv "$dest/$command" "$dest/$command.old.$$"; fi
     cp "$root/.install/bin/$exe" "$dest/$command" # short name to type
+    rm -f "$dest/$command".old.* 2>/dev/null || true # Windows keeps running ones; the next install removes them
     echo "installed: $dest/$command"
     ;;
   usage | "") usage ;;

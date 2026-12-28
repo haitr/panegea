@@ -58,6 +58,13 @@ fn is_paste(text: &str) -> bool {
     text.chars().count() >= 8 || text.trim_end_matches('\n').contains('\n')
 }
 
+/// Turns key events that arrived together into one paste, or leaves them as they are.
+fn join(burst: Vec<Event>) -> Vec<Event> {
+    let pressed = |e: &&Event| matches!(e, Event::Key(k) if k.kind != KeyEventKind::Release);
+    let text: String = burst.iter().filter(pressed).filter_map(typed).collect();
+    if is_paste(&text) { vec![Event::Paste(text)] } else { burst }
+}
+
 /// Reads terminal events; bursts of typed text become one `Event::Paste`.
 pub fn read_input(tx: SyncSender<Msg>, focused: Focused, _: ModKey) {
     let send = |ev| forward(ev, &focused, &tx);
@@ -68,7 +75,7 @@ pub fn read_input(tx: SyncSender<Msg>, focused: Focused, _: ModKey) {
             }
             continue;
         }
-        let (mut burst, mut text, mut next) = (vec![ev], String::new(), None);
+        let (mut burst, mut next) = (vec![ev], None);
         while event::poll(Duration::from_millis(3)).unwrap_or(false) {
             let Ok(ev) = event::read() else { return };
             if typed(&ev).is_none() {
@@ -77,12 +84,7 @@ pub fn read_input(tx: SyncSender<Msg>, focused: Focused, _: ModKey) {
             }
             burst.push(ev);
         }
-        let pressed = |e: &&Event| matches!(e, Event::Key(k) if k.kind != KeyEventKind::Release);
-        text.extend(burst.iter().filter(pressed).filter_map(typed));
-        if is_paste(&text) {
-            burst = vec![Event::Paste(text)];
-        }
-        if !burst.into_iter().chain(next).all(send) {
+        if !join(burst).into_iter().chain(next).all(send) {
             return;
         }
     }
@@ -174,12 +176,24 @@ fn first_column((width, height): (u16, u16)) -> Option<Vec<u16>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_paste, is_wiped};
+    use super::*;
+    use ratatui::crossterm::event::KeyEvent;
 
     #[test]
     fn paste_bursts() {
         assert!(is_paste("a\nb") && is_paste("long text") && is_paste("\n\nx"));
         assert!(!is_paste("한\n") && !is_paste("ab") && !is_paste("\n"));
+    }
+
+    #[test]
+    fn bursts_become_one_paste() {
+        let keys = |s: &str| -> Vec<Event> {
+            let code = |c| if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) };
+            let event = |c, kind| Event::Key(KeyEvent::new_with_kind(code(c), KeyModifiers::NONE, kind));
+            s.chars().flat_map(|c| [event(c, KeyEventKind::Press), event(c, KeyEventKind::Release)]).collect()
+        };
+        assert_eq!(join(keys("one\ntwo\n")), [Event::Paste("one\ntwo\n".into())]);
+        assert_eq!(join(keys("한\n")), keys("한\n"), "typing stays as it is");
     }
 
     #[test]

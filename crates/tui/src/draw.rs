@@ -6,12 +6,10 @@ use ratatui::layout::{Constraint, Flex, Layout, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState};
-use tui_workspace_core::action::{ACTIONS, Action};
 use tui_workspace_core::app::{App, Popup, inner};
 use tui_workspace_core::layout::PaneId;
 use tui_workspace_core::pane::Pane;
 use tui_workspace_core::select::top;
-use unicode_width::UnicodeWidthStr;
 
 /// Window split into (panels, status bar).
 pub fn areas(area: Rect) -> (Rect, Rect) {
@@ -123,7 +121,7 @@ fn cells(buf: &mut Buffer, p: &Pane, area: Rect, mark: impl Fn(u16, u16) -> Opti
             // The right half of a wide character stays blank; a wide one cut by the border is not drawn.
             if c.has_contents() && !c.is_wide_continuation() && !(c.is_wide() && x + 1 == area.width) {
                 let text = c.contents();
-                if !c.is_wide() && text.width() > 1 {
+                if !c.is_wide() && text.contains('\u{FE0F}') {
                     // "⬆️": one cell here, two for ratatui because of U+FE0F, which would shift the row.
                     out.set_symbol(&text.replace('\u{FE0F}', ""));
                 } else {
@@ -163,18 +161,15 @@ fn popup(f: &mut Frame, app: &App, area: Rect, title: &str, text: Vec<Line>) {
 
 fn help(app: &App) -> Vec<Line<'static>> {
     let s = &app.styles;
+    let commands = statusbar::commands(app).into_iter().map(|c| (c.all_keys(app), c.help)).filter(|(k, _)| !k.is_empty());
+    let commands: Vec<_> = commands.collect();
+    let mouse = [("hover", "focus"), ("wheel", "history"), ("drag", "select and copy"), ("drag border", "resize")];
+    let mouse = mouse.map(|(k, t)| (k.to_string(), t));
+    let width = commands.iter().chain(&mouse).map(|(k, _)| Span::raw(k).width()).max().unwrap_or(0) + 2;
+    let row = |(k, t): &(String, &'static str)| Line::from(vec![Span::styled(format!("{k:<width$}"), s.title), Span::raw(*t)]);
     let mut v = vec![Line::styled(format!("Tap {}, then:", app.cfg.mod_key.label()), s.muted), Line::raw("")];
-    let row = |k: String, t: &str| Line::from(vec![Span::styled(format!("{k:<12}"), s.title), Span::raw(t.to_string())]);
-    for (name, a) in ACTIONS {
-        let keys = app.cfg.keymap.keys_for(*a).join(" ");
-        let known = !matches!(a, Action::Focus(n) if app.tabs[app.tab].tree.leaves().len() < usize::from(*n));
-        if !keys.is_empty() && known {
-            v.push(row(keys, &name.replace('_', " ")));
-        }
-    }
+    v.extend(commands.iter().map(row));
     v.extend([Line::raw(""), Line::styled("Mouse", s.muted)]);
-    for (k, t) in [("hover", "focus"), ("wheel", "history"), ("drag", "select and copy"), ("drag border", "resize")] {
-        v.push(row(k.into(), t));
-    }
+    v.extend(mouse.iter().map(row));
     v
 }

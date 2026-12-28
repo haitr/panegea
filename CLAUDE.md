@@ -48,7 +48,7 @@ crates/tui/           bin
 - **ConPTY asks for the cursor position at start;** `pane::Extra` replies. It also collects titles, OSC 52 copies and synchronized updates.
 - **Closing a pty happens on its own thread** (`Pane::kill`); output must still be read meanwhile, so `run` drains the channel during shutdown.
 - **Panel sizes are fractions of 100** cut without gaps (`layout::cut`); every tab's panels are kept at their real size (`App::fit`).
-- **The status bar row is always there,** so Mod mode never resizes programs.
+- **The status bar row is always there,** so Mod mode never resizes programs; hints that need a second row cover the panels' last line.
 - **Paste on Windows** arrives as single key events; `platform::windows::read_input` turns a burst into one paste (`is_paste`), keeping an IME syllable + Enter as typing.
 - **`#[cfg]` for an OS belongs in `platform/` only** (exception: the shell path in `tests.rs`). New terminal: copy a file in `hosts/`, implement `detect`, add it to `ALL`.
 - **Not tui-term:** it pins an older vt100, and selection needs our own cell drawing.

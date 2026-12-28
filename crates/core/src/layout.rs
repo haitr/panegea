@@ -2,8 +2,7 @@
 //! split, closed and resized while running.
 use crate::action::Dir;
 use anyhow::{Result, bail};
- 
- use ratatui::layout::{Position, Rect};
+use ratatui::layout::{Position, Rect};
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -223,8 +222,7 @@ impl Tree {
                 {
                     ch[i].0 /= 2.0;
                     let half = ch[i].0;
- 
-                     ch.insert(i + 1, (half, Tree::Leaf(new)));
+                    ch.insert(i + 1, (half, Tree::Leaf(new)));
                 } else {
                     ch.iter_mut().for_each(|(_, t)| t.split(at, axis, new));
                 }
@@ -405,8 +403,7 @@ mod tests {
         t.resize(2, Dir::Up, 5, AREA); // no border on that axis
         assert_eq!(dims(&t)[2], (2, 60, 40));
         for _ in 0..50 {
- 
-             t.resize(0, Dir::Left, 5, AREA);
+            t.resize(0, Dir::Left, 5, AREA);
         }
         assert_eq!(dims(&t)[0].1, MIN.0);
         sums(&t);

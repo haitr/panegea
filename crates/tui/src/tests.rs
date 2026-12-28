@@ -2,7 +2,7 @@
 use super::*;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::MouseEvent;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, ModifierKeyCode, MouseEvent};
 use std::sync::mpsc::channel;
 use tui_workspace_core::app::Popup;
 use tui_workspace_core::layout::PaneId;
@@ -22,10 +22,14 @@ fn shell() -> &'static str {
 
 impl T {
     fn new(layout: &str) -> T {
+        T::sized(layout, SIZE)
+    }
+
+    fn sized(layout: &str, (w, h): (u16, u16)) -> T {
         let cfg = Config::from_text(&format!("{}\n{layout}", shell()), &std::env::temp_dir()).unwrap();
-        let term = Terminal::new(TestBackend::new(SIZE.0, SIZE.1)).unwrap();
+        let term = Terminal::new(TestBackend::new(w, h)).unwrap();
         let (tx, rx) = channel();
-        let area = draw::areas(ratatui::layout::Rect::new(0, 0, SIZE.0, SIZE.1)).0;
+        let area = draw::areas(ratatui::layout::Rect::new(0, 0, w, h)).0;
         let app = App::new(cfg, area, Arc::new(move |e| drop(tx.send(Msg::Pane(e)))));
         T { ui: Ui::new(app), rx, term }
     }
@@ -33,7 +37,7 @@ impl T {
     fn screen(&mut self) -> String {
         self.term.draw(|f| self.ui.draw(f)).unwrap();
         let b = self.term.backend().buffer();
-        (0..SIZE.1).map(|y| (0..SIZE.0).map(|x| b[(x, y)].symbol()).collect::<String>() + "\n").collect()
+        (0..b.area.height).map(|y| (0..b.area.width).map(|x| b[(x, y)].symbol()).collect::<String>() + "\n").collect()
     }
 
     /// Handle panel events until `ok`; fails with the screen after 15 s.
@@ -171,7 +175,7 @@ fn mod_mode_commands() {
     assert_eq!(t.sizes().len(), 3);
 
     t.cmd('?');
-    assert!(t.screen().contains("split right"));
+    assert!(t.screen().contains("split right / down"));
     t.press(KeyCode::Char('q'));
     assert_eq!((t.ui.app.popup, t.ui.app.quit), (None, false), "any key closes help");
     t.cmd('q');
@@ -239,7 +243,8 @@ fn mouse() {
 
     // wheel shows history, typing returns
     t.typing("\nseq 100 160\n"); // Enter first: see exit_codes_close_or_keep
-    t.until("seq done", |t| t.screen().contains("┃160"));
+    // both: after a resize bash may redraw the typed command with its "160" at the start of a line
+    t.until("seq done", |t| t.screen().contains("┃159") && t.screen().contains("┃160"));
     assert!(!t.screen().contains("│120") && !t.screen().contains("┃120"));
     (0..11).for_each(|_| t.mouse(ScrollUp, 5, 5));
     assert!(t.ui.app.panes[&0].screen().scrollback() == 33 && t.screen().contains("┃120"), "{}", t.screen());
@@ -284,4 +289,79 @@ fn a_shell_that_cannot_start_says_so() {
     let mut t = T::new("[layout]\nshell = \"no-such-shell-xyz\"");
     assert!(t.screen().contains("cannot start no-such-shell-xyz"));
     t.typing("x\n"); // goes nowhere, does not panic
+}
+
+#[test]
+fn a_modifier_alone_is_no_key() {
+    let mut t = T::new("[layout]\ncmd = \"echo start-$((40+2))\"");
+    t.see("start-42");
+    let y = t.screen().lines().position(|l| l.contains("┃start-42")).unwrap() as u16;
+    t.mouse(MouseEventKind::Down(MouseButton::Left), 1, y);
+    t.mouse(MouseEventKind::Drag(MouseButton::Left), 8, y);
+    for code in [KeyCode::Modifier(ModifierKeyCode::LeftShift), KeyCode::CapsLock] {
+        t.press(code);
+        assert!(t.ui.app.selection.is_some());
+        t.cmd('q');
+        t.press(code);
+        assert_eq!(t.ui.app.popup, Some(Popup::Quit));
+        t.press(KeyCode::Esc);
+    }
+    t.cmd('q');
+    t.press(KeyCode::Modifier(ModifierKeyCode::LeftShift));
+    t.press(KeyCode::Char('Y'));
+    assert!(t.ui.app.quit);
+}
+
+#[test]
+fn a_paste_is_never_a_command() {
+    let mut t = T::new(THREE);
+    t.ui.handle(Msg::ModTap);
+    t.ui.handle(Msg::Input(Event::Paste("x".into())));
+    assert_eq!((t.ui.app.panes.len(), t.ui.app.mod_since.is_some()), (3, true));
+    t.press(KeyCode::Char('q'));
+    t.ui.handle(Msg::Input(Event::Paste("y".into())));
+    assert_eq!((t.ui.app.popup, t.ui.app.quit), (Some(Popup::Quit), false));
+}
+
+#[test]
+fn hints_and_help_fit_a_small_window() {
+    let tabs = "[keys]\nclose = [\"x\", \"w\"]\n[layout]\nsplit = \"tabs\"\nchildren = [{ title = \"A\" }, { title = \"B\" }]";
+    for layout in [THREE, tabs] {
+        let mut t = T::sized(layout, (80, 24));
+        t.screen();
+        let before = t.sizes();
+        t.ui.handle(Msg::ModTap);
+        let s = t.screen();
+        let rows: Vec<&str> = s.lines().collect();
+        assert!(rows[22].starts_with(" MOD  1-9 panel") && rows[23].contains("q quit  esc leave"), "{s}");
+        assert_eq!(t.sizes(), before);
+        t.press(KeyCode::Char('?'));
+        let s = t.screen();
+        assert!(s.contains("Tap ctrl+shift") && s.contains("drag border  resize") && s.contains("╯"), "{s}");
+        assert_eq!(s.contains("w x "), layout == tabs, "all keys: {s}");
+    }
+}
+
+#[test]
+fn a_long_title_is_not_covered() {
+    let name = "n".repeat(85);
+    let mut t = T::new(&format!("[layout]\nname = \"{name}\""));
+    let s = t.screen();
+    let bar = s.lines().last().unwrap();
+    assert!(bar.contains(&name) && !bar.contains("commands"), "{bar}");
+}
+
+#[test]
+fn a_full_history_drops_the_selection() {
+    let mut t = T::new("scrollback = 50\n[layout]\nsplit = \"horizontal\"\nchildren = [{ size = 50, name = \"a\" }, { size = 50, name = \"b\" }]");
+    let output = |id, lines: usize, t: &mut T| t.ui.handle(Msg::Pane(PaneEvent::Output(id, "line\r\n".repeat(lines).into_bytes())));
+    let left = MouseButton::Left;
+    t.mouse(MouseEventKind::Down(left), 1, 3);
+    t.mouse(MouseEventKind::Drag(left), 4, 3);
+    output(0, 40, &mut t);
+    assert!(t.ui.app.selection.is_some(), "history not full yet");
+    output(1, 200, &mut t);
+    assert!(t.ui.app.selection.is_some(), "another panel");
+    output(0, 100, &mut t);
+    assert!(t.ui.app.selection.is_none());
 }

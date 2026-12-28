@@ -39,8 +39,7 @@ pub const ACTIONS: &[(&str, Action)] = &[
     ("focus_6", Action::Focus(6)),
     ("focus_7", Action::Focus(7)),
     ("focus_8", Action::Focus(8)),
- 
-     ("focus_9", Action::Focus(9)),
+    ("focus_9", Action::Focus(9)),
     ("maximize", Action::Maximize),
     ("split_right", Action::SplitRight),
     ("split_down", Action::SplitDown),

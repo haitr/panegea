@@ -1,4 +1,4 @@
-//! Ghostty (macOS, Linux). Not tried yet.
+//! Ghostty (macOS, Linux). Tried on Linux: see CHECKLIST.md.
 //! Known from its source: `TERM_PROGRAM=ghostty` is always set, and `clear_screen` does nothing while a full-screen
 //! program runs, so its clear shortcut never wipes our panels and never clears one either: use Mod then `k`.
 use super::{Env, Host};
