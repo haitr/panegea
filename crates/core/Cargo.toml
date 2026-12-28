@@ -1,0 +1,13 @@
+[package]
+name = "tui-workspace-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+portable-pty.workspace = true
+ratatui.workspace = true
+ratatui-themes.workspace = true
+serde.workspace = true
+toml.workspace = true
+vt100.workspace = true

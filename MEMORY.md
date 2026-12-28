@@ -1,0 +1,22 @@
+# Memory
+
+## User preferences
+- Commit only when asked. Ask instead of guessing on design choices.
+- TUI only, single exe; no GUI, no dylibs. Why: "the target is only TUI app".
+
+## Decisions (user's choices, 2026-12-28)
+- Mod key = a tap of Ctrl+Shift, not held; then a plain key. Why: plain digits belong to programs (Claude menus, shells), Ctrl+Space is taken, a lone Alt was not wanted.
+- Mod mode ends after one command, resize and animation cycling (`a`, not saved) excepted; `sticky` changes that.
+- Mod mode shows a border animation (all kinds in `anim.rs`, picked in TOML) and lights up the permanent status bar.
+- The shell must be set in the TOML; no built-in default. No TOML = error with a sample.
+- Shell exit 0 closes the panel, another code keeps it. Bordered boxes. Hover focuses. Live splits are not saved.
+
+- The terminal's own clear (Windows Terminal ClearBuffer) clears only the focused panel: `platform/windows.rs` polls whether our left border vanished from the console buffer, then the rest is redrawn. Why: terminals send no event for it, and the user wanted the clear caught, not the key (a keyboard hook was built and dropped).
+- OS code lives in `platform/`, terminal-specific code in `hosts/`, one file each. Why: the user will test and extend Ghostty and kitty (macOS, Linux) later and wants one place per system. Nothing was tried in those terminals yet.
+- Ghostty ignores its own `clear_screen` while a full-screen program runs (read in its source, 2026-12), so clearing there is Mod then `k`.
+- Installed command is `workspace`; crate, exe in `target/`, config folder and `.tui-workspace.toml` keep the long name. Why: the user finds `tui-workspace` too long to type.
+
+## Gotchas
+- crossterm on Windows never reports lone modifiers, so `platform/windows.rs` polls `GetAsyncKeyState` while the window has focus. Why: checked on the user's machine, 12 of 12 taps caught, Ctrl+Shift+F and unfocused taps ignored.
+- Git Bash often loses the first key typed after a pty resize; PowerShell never did (0 of 32). Why: when bash does not repaint its prompt after the resize, the next key is eaten. Measured in a bare pty, losses out of 16: built-in conhost 1 to 9, conpty.dll 1.25 0 on grow but 4 to 10 on shrink. Tried without a reliable fix: waiting, win32-input-mode keys, focus events, a second resize, a Shift or key-up event. Tests send an extra Enter first.
+- Windows Terminal pastes reach crossterm as single key events, never as `Event::Paste`.

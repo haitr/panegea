@@ -1,0 +1,184 @@
+//! `workspace [layout]` (installed name): opens the panels described in a TOML file. This file owns the terminal and the event
+//! loop; state lives in `tui_workspace_core::app`.
+mod anim;
+mod draw;
+mod hosts;
+mod platform;
+mod statusbar;
+mod tap;
+#[cfg(test)]
+mod tests;
+
+use anyhow::Result;
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
+use ratatui::crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
+use ratatui::crossterm::{execute, queue};
+use std::io::Write;
+use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tui_workspace_core::app::App;
+use tui_workspace_core::config::{Config, user_dir};
+use tui_workspace_core::pane::PaneEvent;
+
+enum Msg {
+    Input(Event),
+    ModTap,
+    /// The terminal wiped the window (only `platform::windows` can tell).
+    #[allow(dead_code)] // never sent on macOS and Linux
+    Cleared,
+    Pane(PaneEvent),
+}
+
+/// Longest time spent on queued events before drawing again, so a flood of output still shows.
+const BATCH: Duration = Duration::from_millis(12);
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let name = args.next();
+    if name.as_deref().is_some_and(|a| a.starts_with('-')) || args.next().is_some() {
+        println!("Usage: workspace [layout]\n\nWithout a name: ./.tui-workspace.toml, else the layout set in the user config.toml.");
+        std::process::exit(i32::from(!matches!(name.as_deref(), Some("-h" | "--help"))));
+    }
+    if let Err(e) = start(name.as_deref()) {
+        eprintln!("workspace: {e:#}");
+        std::process::exit(1);
+    }
+}
+
+fn start(name: Option<&str>) -> Result<()> {
+    // Everything that can fail on bad input comes before the terminal changes, so errors print normally.
+    let cfg = Config::load(&std::env::current_dir()?, user_dir().as_deref(), name)?;
+    let host = hosts::current();
+    let mut terminal = ratatui::try_init()?; // its panic hook restores raw mode + alt screen
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        platform::restore(host);
+        hook(info);
+    }));
+    let result = platform::setup(cfg.mod_key, host).and_then(|_| run(&mut terminal, cfg, host));
+    platform::restore(host);
+    ratatui::restore();
+    result
+}
+
+struct Ui {
+    app: App,
+    /// Tab titles from the last draw: (tab, first column, end column), and the status bar's row.
+    tabs: Vec<(usize, u16, u16)>,
+    bar: u16,
+    /// The window no longer shows what was drawn: draw everything again.
+    redraw: bool,
+}
+
+impl Ui {
+    fn new(app: App) -> Self {
+        Self { app, tabs: Vec::new(), bar: 0, redraw: false }
+    }
+
+    fn draw(&mut self, f: &mut ratatui::Frame) {
+        self.bar = draw::areas(f.area()).1.y;
+        self.tabs = draw::draw(f, &mut self.app);
+    }
+
+    fn handle(&mut self, msg: Msg) {
+        match msg {
+            Msg::ModTap => self.app.mod_key(),
+            Msg::Cleared => {
+                self.redraw = true;
+                self.app.cleared();
+            }
+            Msg::Pane(ev) => self.app.event(ev),
+            Msg::Input(Event::Key(k)) => self.app.key(k),
+            Msg::Input(Event::Paste(s)) => self.paste(&s),
+            Msg::Input(Event::Mouse(m)) => {
+                if m.row == self.bar && m.kind == MouseEventKind::Down(MouseButton::Left) && self.app.popup.is_none() {
+                    if let Some(&(i, ..)) = self.tabs.iter().find(|(_, a, b)| (*a..*b).contains(&m.column)) {
+                        self.app.set_tab(i);
+                    }
+                } else {
+                    self.app.mouse(m);
+                }
+            }
+            Msg::Input(_) => {}
+        }
+    }
+
+    /// With a popup or Mod mode open the text cannot be meant for a program: only its first key counts.
+    fn paste(&mut self, s: &str) {
+        if self.app.popup.is_none() && self.app.mod_since.is_none() {
+            self.app.paste(s);
+        } else if let Some(c) = s.chars().next().filter(|c| !c.is_control()) {
+            self.app.key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        }
+    }
+}
+
+fn run(terminal: &mut ratatui::DefaultTerminal, cfg: Config, host: &'static dyn hosts::Host) -> Result<()> {
+    let (tx, rx) = sync_channel(256);
+    let focused = Arc::new(AtomicBool::new(true));
+    let drawn = Arc::new(Mutex::new((0, 0)));
+    platform::watch(cfg.mod_key, host, &focused, &drawn, &tx);
+    let (input, key) = (tx.clone(), cfg.mod_key);
+    std::thread::spawn(move || platform::read_input(input, focused, key));
+    let area = draw::areas(terminal.get_frame().area()).0;
+    let app = App::new(cfg, area, Arc::new(move |ev| drop(tx.send(Msg::Pane(ev)))));
+    let mut ui = Ui::new(app);
+    let result = events(terminal, &mut ui, &rx, &drawn);
+    // Panels still print while they end: take it, or their threads block and closing waits for them.
+    std::thread::spawn(move || while rx.recv().is_ok() {});
+    ui.app.shutdown();
+    result
+}
+
+fn events(terminal: &mut ratatui::DefaultTerminal, ui: &mut Ui, rx: &Receiver<Msg>, drawn: &Mutex<(u16, u16)>) -> Result<()> {
+    loop {
+        let mut out = std::io::stdout();
+        queue!(out, BeginSynchronizedUpdate)?;
+        // Held while drawing, so the wiped-window check never looks at half a frame.
+        let mut size = drawn.lock().unwrap_or_else(|e| e.into_inner());
+        if std::mem::take(&mut ui.redraw) {
+            terminal.clear()?;
+        }
+        let area = terminal.draw(|f| ui.draw(f))?.area;
+        *size = (area.width, area.height);
+        for text in ui.app.take_clipboard() {
+            write!(out, "\x1b]52;c;{text}\x07")?;
+        }
+        execute!(out, EndSynchronizedUpdate)?;
+        drop(size);
+
+        // Sleep until something happens; only a running animation needs a clock.
+        let animated = ui.app.mod_since.is_some() && anim::moves(ui.app.cfg.animation);
+        let first = if animated {
+            rx.recv_timeout(anim::FRAME)
+        } else {
+            rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        };
+        match first {
+            Ok(m) => ui.handle(m),
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+        }
+        let start = Instant::now();
+        while !ui.app.quit {
+            // Half a synchronized frame waits for its rest a little longer.
+            let left = if ui.app.rects().iter().any(|(id, _)| ui.app.panes.get(id).is_some_and(|p| p.syncing())) {
+                BATCH.saturating_sub(start.elapsed())
+            } else {
+                Duration::ZERO
+            };
+            match rx.recv_timeout(left) {
+                Ok(m) => ui.handle(m),
+                Err(_) => break,
+            }
+            if start.elapsed() > BATCH {
+                break;
+            }
+        }
+        if ui.app.quit {
+            return Ok(());
+        }
+    }
+}

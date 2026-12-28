@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/tui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+tui-workspace-core = { path = "crates/core" }
+anyhow = "1.0.105"
+portable-pty = "0.9"
+ratatui = { version = "0.30", features = ["serde"] }
+ratatui-themes = "0.4"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.3"
+unicode-width = "0.2"
+vt100 = "0.18"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_UI_Input_KeyboardAndMouse"] }
+
+# Terminal parsing and diffing are hot paths: keep them fast in debug builds too.
+[profile.dev.package."*"]
+opt-level = 3

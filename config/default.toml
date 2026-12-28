@@ -1,0 +1,41 @@
+# Built-in defaults. Override any of them in ~/.config/tui-workspace/config.toml, a layout file or
+# ./.tui-workspace.toml; tables merge, the most specific file wins.
+theme = "tokyo-night"     # borders, status bar and popups; panel content keeps the program's own colors
+scrollback = 10000        # lines kept per panel
+
+# Mod mode: tap the key, then press a key from [keys]. Esc or the Mod key again leaves it.
+[mod]
+key = "ctrl+shift"        # modifiers only = tapped (pressed and released together); or a normal key like "f12"
+sticky = false            # true: stay in Mod mode after every command (resize and animation always stay)
+animation = "pulse"       # focused panel's border in Mod mode: pulse | running | rainbow | dim | none
+
+# action = key or [keys], pressed in Mod mode; "" = unbound.
+[keys]
+focus_1 = "1"             # Nth panel of the current tab, in layout order
+focus_2 = "2"
+focus_3 = "3"
+focus_4 = "4"
+focus_5 = "5"
+focus_6 = "6"
+focus_7 = "7"
+focus_8 = "8"
+focus_9 = "9"
+maximize = "z"            # again, or focusing another panel, restores
+split_right = "\\"        # new panel beside: same shell and cwd, no cmd
+split_down = "-"
+close = "x"               # ends the panel's programs
+clear = "k"               # wipes the panel's screen and history
+resize_left = "left"
+resize_right = "right"
+resize_up = "up"
+resize_down = "down"
+next_tab = "]"
+prev_tab = "["
+animation = "a"           # next animation, to compare them; not saved (set [mod] animation)
+help = "?"
+quit = "q"                # asks first
+
+# Optional per-role style overrides (ratatui Style). Roles: text, muted, border, border_focused, title,
+# selected, statusbar, statusbar_mod, error.
+[theme_overrides]
+# border = { fg = "#444444" }
