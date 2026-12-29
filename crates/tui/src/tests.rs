@@ -90,6 +90,19 @@ const THREE: &str = "[layout]\nsplit = \"horizontal\"\nchildren = [\
     { size = 60, name = \"three\", cmd = \"echo 한국어-$((1+1)); printf '\\\\033[31mred\\\\033[0m\\\\n'\" }]";
 
 #[test]
+fn command_line() {
+    let named = |n: &str| Some(Command::Open(Source::Named(n.into())));
+    let file = Some(Command::Open(Source::File("a b.toml".into())));
+    assert_eq!(parse(&[]), Some(Command::Open(Source::Project)));
+    assert_eq!((parse(&["work"]), parse(&["init"])), (named("work"), Some(Command::Init)));
+    assert_eq!((parse(&["-f", "a b.toml"]), parse(&["--file", "a b.toml"])), (file, Some(Command::Open(Source::File("a b.toml".into())))));
+    assert_eq!(parse(&["--help"]), Some(Command::Help));
+    for bad in [&["-f"][..], &["-x"], &["a", "b"], &["init", "x"], &["-f", "a", "b"]] {
+        assert_eq!(parse(bad), None, "{bad:?}");
+    }
+}
+
+#[test]
 fn starts_init_commands_and_focuses() {
     let mut t = T::new(THREE);
     t.see("start-42");

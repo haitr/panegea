@@ -1,6 +1,7 @@
 //! TOML config: embedded defaults, then the user's config.toml, then the layout file; validated before the UI starts.
 use crate::action::{Keymap, ModKey};
 use crate::layout::{Node, OneOrMany};
+use crate::theme::Styles;
 use anyhow::{Context, Result, bail};
 use ratatui::style::Style;
 use ratatui_themes::ThemeName;
@@ -9,7 +10,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 const DEFAULT: &str = include_str!("../../../config/default.toml");
-pub const PROJECT_FILE: &str = ".tui-workspace.toml";
 
 const SAMPLE: &str = r#"shell = ["C:/Program Files/Git/bin/bash.exe", "--login", "-i"]   # or "pwsh", "/bin/zsh", ...
 
@@ -18,9 +18,9 @@ split = "horizontal"
 children = [
   { size = 40, split = "vertical", children = [
     { size = 50, name = "run", cmd = "echo hello" },
-    { size = 50, name = "shell" },
+    { size = "*", name = "shell" },
   ] },
-  { size = 60, name = "claude", cmd = "claude" },
+  { size = "*", name = "claude", cmd = "claude" },
 ]"#;
 
 /// The focused panel's look in Mod mode; drawn by the frontend's `anim`.
@@ -132,34 +132,95 @@ fn read(p: &Path) -> Result<toml::Table> {
     text.parse().with_context(|| p.display().to_string())
 }
 
-impl Config {
-    /// `name`: a user layout asked for on the command line. Otherwise the project file in `start`,
-    /// then the layout named in the user's config.toml.
-    pub fn load(start: &Path, user: Option<&Path>, name: Option<&str>) -> Result<Self> {
+/// Where the layout comes from.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Source {
+    /// The project file in the current folder, else the layout named in the user's config.toml.
+    Project,
+    /// A file in the user's layouts/, without `.toml`.
+    Named(String),
+    /// Any file; a relative path starts at the current folder.
+    File(PathBuf),
+}
+
+/// The built-in defaults with the user's config.toml on top.
+struct Base {
+    table: toml::Table,
+    /// Name of the project file.
+    file: String,
+    /// `layout` in config.toml: a name in layouts/.
+    layout: Option<String>,
+}
+
+impl Base {
+    fn read(user: Option<&Path>) -> Result<Self> {
         let mut table: toml::Table = DEFAULT.parse().context("built-in default config")?;
-        let mut named = name.map(str::to_string);
-        let user_cfg = user.map(|d| d.join("config.toml")).filter(|p| p.is_file());
-        if let Some(p) = &user_cfg {
-            let mut t = read(p)?;
+        let mut layout = None;
+        if let Some(p) = user.map(|d| d.join("config.toml")).filter(|p| p.is_file()) {
+            let mut t = read(&p)?;
             match t.remove("layout") {
                 None => {}
-                // The command line and the project file win over this one.
-                Some(toml::Value::String(s)) => named = named.or_else(|| (!start.join(PROJECT_FILE).is_file()).then_some(s)),
+                Some(toml::Value::String(s)) => layout = Some(s),
                 Some(_) => bail!("{}: `layout` is the name of a file in layouts/, not a table", p.display()),
             }
             merge(&mut table, t);
         }
-        let layout_file = |n: &str| user.map(|d| d.join("layouts").join(format!("{n}.toml")));
-        let file = match &named {
-            Some(n) => layout_file(n).context("no home folder to look for layouts in")?,
-            None => start.join(PROJECT_FILE),
+        // Taken out, so that a layout file cannot set it: by then it has been used.
+        let file = match table.remove("file") {
+            Some(toml::Value::String(s)) if Path::new(&s).file_name() == Some(s.as_ref()) => s,
+            v => bail!("config.toml: `file` must be a file name without a folder, not {}", v.map_or(String::new(), |v| v.to_string())),
+        };
+        Ok(Self { table, file, layout })
+    }
+}
+
+/// What `workspace init` needs to know before there is a layout.
+pub struct Project {
+    pub file: PathBuf,
+    /// The user's config.toml sets a shell, so the file needs none.
+    pub has_shell: bool,
+    pub styles: Styles,
+}
+
+impl Project {
+    pub fn find(start: &Path, user: Option<&Path>) -> Result<Self> {
+        let Base { mut table, file, .. } = Base::read(user)?;
+        let mut take = |k| table.remove(k).with_context(|| format!("no `{k}`"));
+        let theme: ThemeName = take("theme")?.try_into().context("theme")?;
+        let overrides: HashMap<String, Style> = take("theme_overrides")?.try_into().context("theme_overrides")?;
+        Ok(Self { file: start.join(file), has_shell: table.contains_key("shell"), styles: Styles::new(theme, &overrides) })
+    }
+}
+
+impl Config {
+    /// The user's config.toml applies whatever the source.
+    pub fn load(start: &Path, user: Option<&Path>, source: Source) -> Result<Self> {
+        let Base { mut table, file: project, layout } = Base::read(user)?;
+        let in_layouts = |n: &str| {
+            let dir = user.context("no home folder to look for layouts in")?;
+            anyhow::Ok(dir.join("layouts").join(format!("{n}.toml")))
+        };
+        let project_file = start.join(&project);
+        let (file, hint) = match source {
+            Source::File(p) => {
+                let p = start.join(p);
+                if !p.is_file() {
+                    bail!("no such layout file: {}", p.display());
+                }
+                (p, false)
+            }
+            Source::Named(n) => (in_layouts(&n)?, false),
+            Source::Project => match layout {
+                Some(n) if !project_file.is_file() => (in_layouts(&n)?, false),
+                _ => (project_file, true),
+            },
         };
         if !file.is_file() {
             let mut msg = format!("no layout found. Checked:\n  {}\n", file.display());
-            if named.is_none() && let Some(u) = user {
+            if hint && let Some(u) = user {
                 msg += &format!("  `layout = \"<name>\"` in {}\n", u.join("config.toml").display());
             }
-            bail!("{msg}\nSample {PROJECT_FILE}:\n\n{SAMPLE}\n");
+            bail!("{msg}\n`workspace init` writes a {project} for you. Sample:\n\n{SAMPLE}\n");
         }
         merge(&mut table, read(&file)?);
         Self::from_table(table, file.parent().unwrap_or(start), start).with_context(|| file.display().to_string())
@@ -208,7 +269,7 @@ impl Config {
 
     /// For tests: a layout file's text on top of the defaults.
     pub fn from_text(text: &str, start: &Path) -> Result<Self> {
-        let mut table: toml::Table = DEFAULT.parse()?;
+        let mut table = Base::read(None)?.table;
         merge(&mut table, text.parse()?);
         Self::from_table(table, start, start)
     }
@@ -242,6 +303,7 @@ mod tests {
             ("[layout]\nname = \"a\"", "no shell"),
             ("shell = \"a\"", "[layout]"),
             ("shell = \"a\"\ntypo = 1\n[layout]", "typo"),
+            ("shell = \"a\"\nfile = \"b.toml\"\n[layout]", "file"),
             ("shell = \"a\"\n[layout]\ncmds = \"x\"", "cmds"),
             ("shell = \"a\"\n[mod]\nanimation = \"spin\"\n[layout]", "spin"),
             ("shell = \"a\"\n[mod]\nkey = \"hyper\"\n[layout]", "hyper"),
@@ -259,19 +321,41 @@ mod tests {
         let (proj, user) = (root.join("proj"), root.join("user"));
         std::fs::create_dir_all(proj.join("sub")).unwrap();
         std::fs::create_dir_all(user.join("layouts")).unwrap();
-        let name = |arg| Config::load(&proj, Some(&user), arg).map(|c| c.layout.name.unwrap());
+        let load = |source| Config::load(&proj, Some(&user), source);
+        let name = |arg: Option<&str>| {
+            load(arg.map_or(Source::Project, |n| Source::Named(n.into()))).map(|c| c.layout.name.unwrap())
+        };
+        let project = || Project::find(&proj, Some(&user)).unwrap();
+        assert_eq!((project().file, project().has_shell), (proj.join(".workspace.toml"), false));
 
         let e = format!("{:#}", name(None).unwrap_err());
-        assert!(e.contains(PROJECT_FILE) && e.contains("config.toml") && e.contains("Sample"), "{e}");
+        assert!(e.contains(".workspace.toml") && e.contains("workspace init") && e.contains("config.toml") && e.contains("Sample"), "{e}");
         std::fs::write(user.join("config.toml"), "layout = \"work\"\nshell = \"sh\"\nscrollback = 5").unwrap();
         assert!(format!("{:#}", name(None).unwrap_err()).contains("work.toml"));
         std::fs::write(user.join("layouts/work.toml"), "[layout]\nname = \"user\"").unwrap();
         assert_eq!(name(None).unwrap(), "user");
-        std::fs::write(proj.join(PROJECT_FILE), "[layout]\nname = \"project\"\ncwd = \"sub\"").unwrap();
+        std::fs::write(proj.join(".workspace.toml"), "[layout]\nname = \"project\"\ncwd = \"sub\"").unwrap();
         assert_eq!(name(None).unwrap(), "project", "the project file wins");
         assert_eq!(name(Some("work")).unwrap(), "user", "the command line wins");
-        let c = Config::load(&proj, Some(&user), None).unwrap();
+        let c = load(Source::Project).unwrap();
         assert_eq!((c.scrollback, c.spec(&c.layout).unwrap().cwd), (5, proj.join("sub")));
+        // any file: relative to the current folder, its `cwd`s relative to its own
+        std::fs::create_dir_all(proj.join("sub/deep")).unwrap();
+        std::fs::write(proj.join("sub/x.toml"), "[layout]\nname = \"file\"\ncwd = \"deep\"").unwrap();
+        for p in [PathBuf::from("sub/x.toml"), proj.join("sub/x.toml")] {
+            let c = load(Source::File(p)).unwrap();
+            assert_eq!((c.layout.name.as_deref(), c.scrollback), (Some("file"), 5));
+            assert_eq!(c.spec(&c.layout).unwrap().cwd, proj.join("sub").join("deep"));
+        }
+        assert!(format!("{:#}", load(Source::File("no.toml".into())).unwrap_err()).contains("no such layout file"));
+        // another project file name
+        assert!(project().has_shell);
+        std::fs::write(user.join("config.toml"), "file = \"my.toml\"\nlayout = \"work\"\nshell = \"sh\"").unwrap();
+        assert_eq!((name(None).unwrap(), project().file), ("user".into(), proj.join("my.toml")));
+        std::fs::write(proj.join("my.toml"), "[layout]\nname = \"mine\"").unwrap();
+        assert_eq!(name(None).unwrap(), "mine");
+        std::fs::write(user.join("config.toml"), "file = \"a/b.toml\"").unwrap();
+        assert!(name(None).unwrap_err().to_string().contains("file name"));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

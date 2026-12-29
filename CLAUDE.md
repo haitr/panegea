@@ -29,13 +29,15 @@ crates/core/          lib: no drawing, no terminal IO
   encode.rs    keys, pastes, mouse -> bytes for programs
   select.rs    drag selection, base64
   theme.rs     palette -> Styles
+  template.rs  layouts offered by `workspace init`
 crates/tui/           bin
-  main.rs      terminal setup, input thread (paste bursts), event loop
+  main.rs      command line, terminal setup, input thread (paste bursts), event loop
+  init.rs      inline layout picker of `workspace init`; reads keys itself, before the input thread exists
   draw.rs      boxes, terminal cells, scrollbar, popups
   anim.rs      all Mod mode animations
   statusbar.rs bottom row: tabs, or key hints in Mod mode
   tap.rs       what counts as a tap of modifiers
-  platform/    all code that depends on the OS; both files provide setup, restore, watch, read_input
+  platform/    all code that depends on the OS; both files provide setup, restore, watch, read_input, detect_shell
     windows.rs   polls the keyboard for the tap, notices a wiped window (clears the focused panel), builds pastes from key bursts
     unix.rs      macOS + Linux: taps through the kitty keyboard protocol
   hosts/       what depends on the terminal program: trait Host, detection by environment variables

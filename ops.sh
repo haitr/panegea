@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage:
 #   ./ops.sh build [debug|release]            build (default: debug)
-#   ./ops.sh run [debug|release] [layout]     build + run in the current dir
+#   ./ops.sh run [debug|release] [args]       build + run in the current dir
 #   ./ops.sh pack                             release build into .install/bin
 #   ./ops.sh install                          pack, then copy into ${CARGO_INSTALL_ROOT:-~/.cargo}/bin
 #   ./ops.sh usage                            show this help

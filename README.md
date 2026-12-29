@@ -7,12 +7,14 @@ Opens a set of terminal panels described in a TOML file, all inside one terminal
 ```
 ./ops.sh run              # debug build, run in the current folder
 ./ops.sh install          # release build into ~/.cargo/bin
-workspace                 # ./.tui-workspace.toml, else the layout named in the user config
+workspace init            # choose a layout, save it as ./.workspace.toml and open it
+workspace                 # ./.workspace.toml, else the layout named in the user config
 workspace work            # ~/.config/tui-workspace/layouts/work.toml
+workspace -f some/x.toml  # any layout file
 cargo test --workspace
 ```
 
-Starting it runs the commands in the project file, so read a `.tui-workspace.toml` you did not write first.
+Starting it runs the commands in the project file, so read a `.workspace.toml` you did not write first.
 
 ## Layout file
 
@@ -24,17 +26,19 @@ split = "horizontal"            # side by side; "vertical" = stacked
 children = [
   { size = 42, split = "vertical", children = [
     { size = 55, name = "trigger", cmd = "cargo make trigger" },
-    { size = 45, name = "shell" },
+    { size = "*", name = "shell" },
   ] },
-  { size = 58, name = "claude", cmd = "claude" },
+  { size = "*", name = "claude", cmd = "claude" },
 ]
 ```
 
-- Sizes are percentages and must add up to 100 among siblings.
+- `size` is a percentage of the parent, or `"*"` (also when left out) for the rest; several `"*"` share it equally. Without a `"*"`, siblings must add up to 100.
 - A panel takes `name`, `cmd`, `cwd` (relative to the file) and `shell`, all optional.
 - `cmd` is typed into the shell, so when it ends you are back at the prompt.
 - Tabs: `split = "tabs"` at the root, each child with a `title`.
 - Every setting in `config/default.toml` can be overridden here or in `~/.config/tui-workspace/config.toml`.
+- `file = "name.toml"` in that config.toml, and only there, changes the name `.workspace.toml`.
+- `workspace init` writes the shell it finds (Git Bash, else PowerShell; `$SHELL` outside Windows) unless config.toml sets one.
 
 ## Keys
 

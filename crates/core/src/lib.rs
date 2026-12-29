@@ -6,4 +6,5 @@ pub mod encode;
 pub mod layout;
 pub mod pane;
 pub mod select;
+pub mod template;
 pub mod theme;

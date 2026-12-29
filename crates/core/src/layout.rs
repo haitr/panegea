@@ -3,7 +3,8 @@
 use crate::action::Dir;
 use anyhow::{Result, bail};
 use ratatui::layout::{Position, Rect};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de};
+use std::fmt;
 use std::path::PathBuf;
 
 pub type PaneId = usize;
@@ -39,12 +40,43 @@ impl From<OneOrMany> for Vec<String> {
     }
 }
 
+/// A node's share of its parent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Size {
+    Percent(u16),
+    /// `"*"`: what the siblings leave, shared equally when there are several.
+    #[default]
+    Rest,
+}
+
+impl<'de> Deserialize<'de> for Size {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Visitor;
+        impl de::Visitor<'_> for Visitor {
+            type Value = Size;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a percentage such as 40, or \"*\" for the rest")
+            }
+
+            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Size, E> {
+                u16::try_from(v).map(Size::Percent).map_err(|_| E::invalid_value(de::Unexpected::Signed(v), &self))
+            }
+
+            fn visit_str<E: de::Error>(self, v: &str) -> Result<Size, E> {
+                if v == "*" { Ok(Size::Rest) } else { Err(E::invalid_value(de::Unexpected::Str(v), &self)) }
+            }
+        }
+        d.deserialize_any(Visitor)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Node {
-    /// Percentage of the parent; ignored on the root and on tabs.
-    #[serde(default = "hundred")]
-    pub size: u16,
+    /// Ignored on the root and on tabs.
+    #[serde(default)]
+    pub size: Size,
     /// Tab label; only for children of a `tabs` root.
     pub title: Option<String>,
     pub split: Option<Split>,
@@ -55,10 +87,6 @@ pub struct Node {
     pub cmd: Option<String>,
     pub cwd: Option<PathBuf>,
     pub shell: Option<OneOrMany>,
-}
-
-fn hundred() -> u16 {
-    100
 }
 
 impl Node {
@@ -93,9 +121,15 @@ impl Node {
             None => {}
             Some(_) => {
                 self.validate_split()?;
-                let sum: u32 = self.children.iter().map(|c| u32::from(c.size)).sum();
-                if sum != 100 || self.children.iter().any(|c| c.size == 0) {
-                    bail!("children sizes sum to {sum}, must be 100 with none 0");
+                let (sum, rest) = self.fixed();
+                if self.children.iter().any(|c| c.size == Size::Percent(0)) {
+                    bail!("a child's size is 0");
+                }
+                if rest == 0 && sum != 100 {
+                    bail!("children sizes sum to {sum}, must be 100; `size = \"*\"` takes the rest");
+                }
+                if rest > 0 && sum >= 100 {
+                    bail!("children sizes sum to {sum}, which leaves nothing for \"*\" (or a child without `size`)");
                 }
                 for c in &self.children {
                     c.validate_inner()?;
@@ -103,6 +137,14 @@ impl Node {
             }
         }
         Ok(())
+    }
+
+    /// The children's percentages added up, and how many take the rest.
+    fn fixed(&self) -> (u32, usize) {
+        self.children.iter().fold((0, 0), |(sum, rest), c| match c.size {
+            Size::Percent(p) => (sum + u32::from(p), rest),
+            Size::Rest => (sum, rest + 1),
+        })
     }
 
     /// The trees shown one at a time, with their titles: each tab, or just the root.
@@ -192,7 +234,12 @@ impl Tree {
             Some(Split::Vertical) => Axis::Vertical,
             Some(_) => Axis::Horizontal,
         };
-        Tree::Split(axis, n.children.iter().map(|c| (f64::from(c.size), Tree::build(c, id))).collect())
+        let (sum, rest) = n.fixed();
+        let share = |s| match s {
+            Size::Percent(p) => f64::from(p),
+            Size::Rest => (100.0 - f64::from(sum)) / rest as f64,
+        };
+        Tree::Split(axis, n.children.iter().map(|c| (share(c.size), Tree::build(c, id))).collect())
     }
 
     pub fn rects(&self, area: Rect) -> Vec<(PaneId, Rect)> {
@@ -375,6 +422,24 @@ mod tests {
     }
 
     #[test]
+    fn rest_of_the_space() {
+        let shares = |children: &str| {
+            let n = node(&format!("split = \"horizontal\"\nchildren = [{children}]"));
+            n.validate().unwrap();
+            let t = Tree::build(&n, &mut |_| 0);
+            sums(&t);
+            dims(&t).into_iter().map(|(_, w, _)| w).collect::<Vec<_>>()
+        };
+        assert_eq!(shares("{ size = 30 }, { size = \"*\" }"), [30, 70]);
+        assert_eq!(shares("{ size = \"*\" }, { size = 40 }, {}"), [30, 40, 30], "several share it; no size = \"*\"");
+        assert_eq!(shares("{}"), [100]);
+        for bad in ["\"x\"", "\"30\"", "-1", "1.5"] {
+            let e = toml::from_str::<Node>(&format!("size = {bad}")).unwrap_err().to_string();
+            assert!(e.contains("such as 40") && e.contains("\"*\""), "{bad}: {e}");
+        }
+    }
+
+    #[test]
     fn split_and_close() {
         let mut t = tree();
         t.split(2, Axis::Horizontal, 3); // same axis: a sibling
@@ -426,6 +491,8 @@ mod tests {
             "split = \"vertical\"\ncmd = \"x\"\nchildren = [{}]",
             "split = \"vertical\"\nchildren = [{ size = 70 }, { size = 20 }]",
             "split = \"vertical\"\nchildren = [{ size = 100 }, { size = 0 }]",
+            "split = \"vertical\"\nchildren = [{ size = 100 }, { size = \"*\" }]",
+            "split = \"vertical\"\nchildren = [{ size = 0 }, { size = \"*\" }]",
             "split = \"tabs\"\nchildren = [{ name = \"a\" }]",
             "split = \"vertical\"\nchildren = [{ split = \"tabs\", children = [{ title = \"a\" }] }]",
         ] {

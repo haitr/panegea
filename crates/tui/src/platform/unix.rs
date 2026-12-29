@@ -48,6 +48,11 @@ pub fn restore(host: &dyn Host) {
     }
 }
 
+/// The user's login shell.
+pub fn detect_shell() -> Vec<String> {
+    vec![std::env::var("SHELL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "/bin/sh".into())]
+}
+
 /// Nothing to start: taps come with the input.
 pub fn watch(_: ModKey, _: &dyn Host, _: &Focused, _: &Drawn, _: &SyncSender<Msg>) {}
 

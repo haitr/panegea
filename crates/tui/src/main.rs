@@ -1,25 +1,27 @@
-//! `workspace [layout]` (installed name): opens the panels described in a TOML file. This file owns the terminal and the event
+//! `workspace [layout | init | -f file]` (installed name): opens the panels described in a TOML file. This file owns the terminal and the event
 //! loop; state lives in `tui_workspace_core::app`.
 mod anim;
 mod draw;
 mod hosts;
+mod init;
 mod platform;
 mod statusbar;
 mod tap;
 #[cfg(test)]
 mod tests;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
 use ratatui::crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use ratatui::crossterm::{execute, queue};
 use std::io::Write;
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tui_workspace_core::app::App;
-use tui_workspace_core::config::{Config, user_dir};
+use tui_workspace_core::config::{Config, Project, Source, user_dir};
 use tui_workspace_core::pane::PaneEvent;
 
 enum Msg {
@@ -34,22 +36,65 @@ enum Msg {
 /// Longest time spent on queued events before drawing again, so a flood of output still shows.
 const BATCH: Duration = Duration::from_millis(12);
 
+const USAGE: &str = "\
+Usage:
+  workspace              open ./.workspace.toml, else the layout set in the user config.toml
+  workspace <layout>     open a layout from the user config folder
+  workspace -f <file>    open any layout file
+  workspace init         choose a layout, save it as ./.workspace.toml and open it
+
+`file = \"...\"` in the user config.toml changes the name .workspace.toml.";
+
+#[derive(Debug, PartialEq)]
+enum Command {
+    Open(Source),
+    Init,
+    Help,
+}
+
+/// `None`: not understood.
+fn parse(args: &[&str]) -> Option<Command> {
+    Some(match args {
+        [] => Command::Open(Source::Project),
+        ["-h" | "--help"] => Command::Help,
+        ["init"] => Command::Init,
+        ["-f" | "--file", file] => Command::Open(Source::File(PathBuf::from(file))),
+        [name] if !name.starts_with('-') => Command::Open(Source::Named(name.to_string())),
+        _ => return None,
+    })
+}
+
 fn main() {
-    let mut args = std::env::args().skip(1);
-    let name = args.next();
-    if name.as_deref().is_some_and(|a| a.starts_with('-')) || args.next().is_some() {
-        println!("Usage: workspace [layout]\n\nWithout a name: ./.tui-workspace.toml, else the layout set in the user config.toml.");
-        std::process::exit(i32::from(!matches!(name.as_deref(), Some("-h" | "--help"))));
-    }
-    if let Err(e) = start(name.as_deref()) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match parse(&args.iter().map(String::as_str).collect::<Vec<_>>()) {
+        Some(Command::Open(source)) => start(source),
+        Some(Command::Init) => init(),
+        Some(Command::Help) => return println!("{USAGE}"),
+        None => {
+            eprintln!("{USAGE}");
+            std::process::exit(1);
+        }
+    };
+    if let Err(e) = result {
         eprintln!("workspace: {e:#}");
         std::process::exit(1);
     }
 }
 
-fn start(name: Option<&str>) -> Result<()> {
+/// Lets the user choose a layout, writes the project file and opens it.
+fn init() -> Result<()> {
+    let project = Project::find(&std::env::current_dir()?, user_dir().as_deref())?;
+    let Some(template) = init::pick(&project)? else { return Ok(()) };
+    let shell = (!project.has_shell).then(platform::detect_shell);
+    let file = project.file.display();
+    std::fs::write(&project.file, template.file(shell)).with_context(|| format!("writing {file}"))?;
+    println!("Wrote {file}");
+    start(Source::Project)
+}
+
+fn start(source: Source) -> Result<()> {
     // Everything that can fail on bad input comes before the terminal changes, so errors print normally.
-    let cfg = Config::load(&std::env::current_dir()?, user_dir().as_deref(), name)?;
+    let cfg = Config::load(&std::env::current_dir()?, user_dir().as_deref(), source)?;
     let host = hosts::current();
     let mut terminal = ratatui::try_init()?; // its panic hook restores raw mode + alt screen
     let hook = std::panic::take_hook();

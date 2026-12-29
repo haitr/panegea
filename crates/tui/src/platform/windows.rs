@@ -6,6 +6,7 @@ use anyhow::Result;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use ratatui::crossterm::execute;
 use std::io::stdout;
+use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 use std::thread;
@@ -36,6 +37,18 @@ pub fn watch(key: ModKey, host: &dyn Host, focused: &Focused, drawn: &Drawn, tx:
         let tx = tx.clone();
         watch_wiped(drawn.clone(), move || drop(tx.send(Msg::Cleared)));
     }
+}
+
+/// Git Bash where its installer puts it, else PowerShell 7, else the one that comes with Windows.
+pub fn detect_shell() -> Vec<String> {
+    let var = |k| std::env::var_os(k).map(PathBuf::from);
+    let git = [var("ProgramFiles"), var("LOCALAPPDATA").map(|d| d.join("Programs"))];
+    if let Some(bash) = git.into_iter().flatten().map(|d| d.join("Git/bin/bash.exe")).find(|p| p.is_file()) {
+        return vec![bash.display().to_string().replace('\\', "/"), "--login".into(), "-i".into()];
+    }
+    // The Store's pwsh.exe is a link that cannot be followed, so only ask whether it is there.
+    let pwsh = var("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("pwsh.exe").symlink_metadata().is_ok()));
+    vec![if pwsh { "pwsh" } else { "powershell" }.into()]
 }
 
 /// The text a plain key press types; `None` for shortcuts and other events.

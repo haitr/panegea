@@ -14,7 +14,10 @@
 - The terminal's own clear (Windows Terminal ClearBuffer) clears only the focused panel: `platform/windows.rs` polls whether our left border vanished from the console buffer, then the rest is redrawn. Why: terminals send no event for it, and the user wanted the clear caught, not the key (a keyboard hook was built and dropped).
 - OS code lives in `platform/`, terminal-specific code in `hosts/`, one file each. Why: the user will test and extend Ghostty and kitty (macOS, Linux) later and wants one place per system. Ghostty 1.4 on Linux: the user went through the checklist (now `CHECKLIST.md`) by hand, all fine (2026-12-29); kitty and macOS are untried.
 - Ghostty ignores its own `clear_screen` while a full-screen program runs (read in its source, 2026-12), so clearing there is Mod then `k`.
-- Installed command is `workspace`; crate, exe in `target/`, config folder and `.tui-workspace.toml` keep the long name. Why: the user finds `tui-workspace` too long to type.
+- Installed command is `workspace`; crate, exe in `target/` and config folder keep the long name. Why: the user finds `tui-workspace` too long to type.
+- The project file is `.workspace.toml`, renamed through `file` in the user config.toml only; the old `.tui-workspace.toml` is not read. Why: the user's choice (2026-12-29); a layout file cannot name itself.
+- `size = "*"` takes the rest, quoted because TOML has no bare `*`. Why: the user does not want to make sizes add up to 100.
+- `workspace init`: inline picker that looks like Claude Code's question with preview (limited width, padded preview box; the user asked for exactly that; only panel names in it, no sizes, and templates carry no `cmd`), saves and launches, asks before overwriting, writes a detected shell only if the user config sets none (user's choices, 2026-12-29). Why the shell is written: there is still no built-in default, so it must be visible in the file.
 - `Cargo.lock` stays ignored by git. Why: the user's choice (2026-12-29), knowing that a fresh clone then builds with untested newer versions.
 - Mod hints that do not fit take a second row over the panels' last line, never more. Why: no program is resized, all hints stay visible (user's choice, 2026-12-29), and `watch_wiped` on Windows needs the left borders.
 
