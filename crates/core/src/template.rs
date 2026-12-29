@@ -7,38 +7,51 @@ pub struct Template {
     layout: &'static str,
 }
 
-pub const ALL: [Template; 3] = [
+pub const ALL: [Template; 4] = [
     Template {
         title: "2 columns",
-        layout: r#"[layout]
-split = "horizontal"
-children = [
-  { size = 30, name = "left" },
-  { size = "*", name = "right" },
-]
+        layout: r#"layout = {
+  split = "horizontal", children = [
+    { size = 30, name = "left" },
+    { size = "*", name = "right" },
+  ]
+}
 "#,
     },
     Template {
         title: "2 rows",
-        layout: r#"[layout]
-split = "vertical"
-children = [
-  { size = 30, name = "top" },
-  { size = "*", name = "bottom" },
-]
+        layout: r#"layout = {
+  split = "vertical", children = [
+    { size = 30, name = "top" },
+    { size = "*", name = "bottom" },
+  ]
+}
 "#,
     },
     Template {
         title: "3 panels",
-        layout: r#"[layout]
-split = "horizontal"
-children = [
-  { size = 20, split = "vertical", children = [
-    { size = 50, name = "top" },
-    { size = "*", name = "bottom" },
-  ] },
-  { size = "*", name = "right" },
-]
+        layout: r#"layout = {
+  split = "horizontal", children = [
+    { size = 20, split = "vertical", children = [
+      { size = 50, name = "top" },
+      { size = "*", name = "bottom" },
+    ] },
+    { size = "*", name = "right" },
+  ]
+}
+"#,
+    },
+    Template {
+        title: "2 tabs",
+        layout: r#"layout = {
+  split = "tabs", children = [
+    { title = "one", split = "horizontal", children = [
+      { size = 30, name = "left" },
+      { size = "*", name = "right" },
+    ] },
+    { title = "two", name = "full" },
+  ]
+}
 "#,
     },
 ];
@@ -49,7 +62,7 @@ pub const DEFAULT: &Template = &ALL[0];
 impl Template {
     pub fn node(&self) -> Result<Node> {
         let mut table: toml::Table = self.layout.parse()?;
-        let node: Node = table.remove("layout").context("no [layout]")?.try_into()?;
+        let node: Node = table.remove("layout").context("no layout")?.try_into()?;
         node.validate()?;
         Ok(node)
     }
@@ -74,7 +87,7 @@ mod tests {
             assert_eq!(c.spec(c.layout.panels()[0]).unwrap().shell, shell);
             assert_eq!(c.layout.panels().len(), t.node().unwrap().panels().len());
             assert!(c.layout.panels().iter().all(|p| p.cmd.is_none()), "commands are the user's to add");
-            assert!(t.file(None).starts_with("[layout]"));
+            assert!(t.file(None).starts_with("layout = {"));
         }
     }
 }

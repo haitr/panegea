@@ -167,10 +167,18 @@ impl<'a> Picker<'a> {
     }
 }
 
-/// The panels as they will be placed, each with its name.
-fn preview(f: &mut Frame, s: &Styles, node: &Node, area: Rect) {
+/// The first tab's panels as they will be placed, each with its name; below them the tabs, if any, as in the status bar.
+fn preview(f: &mut Frame, s: &Styles, node: &Node, mut area: Rect) {
+    let tabs = node.tabs();
+    if tabs.len() > 1 {
+        let [panels, bar] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+        area = panels;
+        let titles = tabs.iter().enumerate();
+        let titles = titles.flat_map(|(i, (t, _))| [Span::styled(format!(" {t} "), if i == 0 { s.title } else { s.muted }), Span::styled("│", s.muted)]);
+        f.render_widget(Line::from_iter(titles), bar);
+    }
     let mut panels = Vec::new();
-    let tree = Tree::build(node, &mut |n| {
+    let tree = Tree::build(tabs[0].1, &mut |n| {
         panels.push(n.clone());
         panels.len() - 1
     });
@@ -267,8 +275,10 @@ mod tests {
         assert!(s.contains(" left ") && s.contains(" right "), "{s}");
         assert_eq!(press(&mut p, KeyCode::Up), Step::Stay);
         let s = screen(&p, 80);
+        assert!(s.contains("❯ 4. 2 tabs") && s.contains(" one │ two │") && s.contains(" right ") && !s.contains(" full "), "{s}");
+        press(&mut p, KeyCode::Up);
+        let s = screen(&p, 80);
         assert!(s.contains("❯ 3. 3 panels") && s.contains(" top ") && s.contains(" bottom ") && s.contains(" right "), "{s}");
-        press(&mut p, KeyCode::Down);
         press(&mut p, KeyCode::Char('2'));
         press(&mut p, KeyCode::Char('9'));
         assert_eq!(p.selected, 1);

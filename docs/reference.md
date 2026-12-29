@@ -21,20 +21,21 @@ Starting it runs the commands in the project file, so read a `.panegea.toml` you
 ```toml
 shell = ["C:/Program Files/Git/bin/bash.exe", "--login", "-i"]   # required; a panel may set its own
 
-[layout]
-split = "horizontal"            # side by side; "vertical" = stacked
-children = [
-  { size = 42, split = "vertical", children = [
-    { size = 55, name = "trigger", cmd = "cargo make trigger" },
-    { size = "*", name = "shell" },
-  ] },
-  { size = "*", name = "claude", cmd = "claude" },
-]
+layout = {
+  split = "horizontal", children = [   # side by side; "vertical" = stacked
+    { size = 42, split = "vertical", children = [
+      { size = 55, name = "trigger", cmd = "cargo make trigger" },
+      { size = "*", name = "shell" },
+    ] },
+    { size = "*", name = "claude", cmd = "claude" },
+  ]
+}
 ```
 
 - `size` is a percentage of the parent, or `"*"` (also when left out) for the rest; several `"*"` share it equally. Without a `"*"`, siblings must add up to 100.
 - A panel takes `name`, `cmd`, `cwd` (relative to the file) and `shell`, all optional.
 - `cmd` is typed into the shell, so when it ends you are back at the prompt.
+- Settings with their own section, such as `[mod]`, go below `layout`. The section form `[layout]` with `split` and `children` under it means the same.
 - Tabs: `split = "tabs"` at the root, each child with a `title`.
 - Every setting in `config/default.toml` can be overridden here or in `~/.config/panegea/config.toml`.
 - `file = "name.toml"` in that config.toml, and only there, changes the name `.panegea.toml`.

@@ -8,18 +8,32 @@
 # .panegea.toml
 shell = ["C:/Program Files/Git/bin/bash.exe", "--login", "-i"]
 
-[layout]
-split = "horizontal"
-children = [
-  { size = 40, split = "vertical", children = [
-    { name = "server", cmd = "npm run dev" },
-    { name = "shell" },
-  ] },
-  { name = "claude", cmd = "claude" },
-]
+layout = {
+  split = "horizontal", children = [
+    { size = 40, split = "vertical", children = [
+      { name = "server", cmd = "npm run dev" },
+      { name = "shell" },
+    ] },
+    { name = "claude", cmd = "claude" },
+  ]
+}
 ```
 
 Type `panegea`. Every panel opens and starts its command.
+
+Need more room? Use tabs:
+
+```toml
+layout = {
+  split = "tabs", children = [
+    { title = "dev", split = "horizontal", children = [
+      { name = "server", cmd = "npm run dev" },
+      { name = "claude", cmd = "claude" },
+    ] },
+    { title = "logs", cmd = "tail -f app.log" },
+  ]
+}
+```
 
 ## 🚀 Get started
 
@@ -44,7 +58,7 @@ panegea init    # pick a layout, save it, open it
 
 Tap **Ctrl+Shift**, then one key:
 
-`1`-`9` focus · `z` maximize · `\` `-` split · arrows resize · `x` close · `?` help · `q` quit
+`1`-`9` focus · `z` maximize · `\` `-` split · arrows resize · `[` `]` tabs · `x` close · `?` help · `q` quit
 
 ## 💡 Good to know
 

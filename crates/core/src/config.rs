@@ -13,15 +13,15 @@ const DEFAULT: &str = include_str!("../../../config/default.toml");
 
 const SAMPLE: &str = r#"shell = ["C:/Program Files/Git/bin/bash.exe", "--login", "-i"]   # or "pwsh", "/bin/zsh", ...
 
-[layout]
-split = "horizontal"
-children = [
-  { size = 40, split = "vertical", children = [
-    { size = 50, name = "run", cmd = "echo hello" },
-    { size = "*", name = "shell" },
-  ] },
-  { size = "*", name = "claude", cmd = "claude" },
-]"#;
+layout = {
+  split = "horizontal", children = [
+    { size = 40, split = "vertical", children = [
+      { size = 50, name = "run", cmd = "echo hello" },
+      { size = "*", name = "shell" },
+    ] },
+    { size = "*", name = "claude", cmd = "claude" },
+  ]
+}"#;
 
 /// The focused panel's look in Mod mode; drawn by the frontend's `anim`.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -242,10 +242,10 @@ impl Config {
 
     fn from_table(table: toml::Table, base: &Path, start: &Path) -> Result<Self> {
         if !matches!(table.get("layout"), Some(toml::Value::Table(_))) {
-            bail!("needs a [layout] table");
+            bail!("needs a layout: `layout = {{ ... }}`");
         }
         let raw: Raw = table.try_into()?;
-        raw.layout.validate().context("[layout]")?;
+        raw.layout.validate().context("layout")?;
         if let Some(r) = raw.theme_overrides.keys().find(|r| !crate::theme::ROLES.contains(&r.as_str())) {
             bail!("unknown theme role {r:?}; roles: {}", crate::theme::ROLES.join(", "));
         }
@@ -315,7 +315,7 @@ mod tests {
         assert_eq!(c.keymap.keys_for(crate::action::Action::Quit), ["Q"]);
         for (bad, why) in [
             ("[layout]\nname = \"a\"", "no shell"),
-            ("shell = \"a\"", "[layout]"),
+            ("shell = \"a\"", "needs a layout"),
             ("shell = \"a\"\ntypo = 1\n[layout]", "typo"),
             ("shell = \"a\"\nfile = \"b.toml\"\n[layout]", "file"),
             ("shell = \"a\"\n[layout]\ncmds = \"x\"", "cmds"),
