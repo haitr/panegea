@@ -271,7 +271,11 @@ fn clear_only_the_focused_panel() {
     t.see("start-42");
     t.until("panel 3", |t| t.ui.app.panes[&2].screen().contents().contains("한국어-2"));
     t.typing("seq 100 160\n");
-    t.until("seq done", |t| t.screen().contains("┃160"));
+    // the prompt too: a newline still on its way would scroll a line into the cleared history
+    t.until("seq done, prompt back", |t| {
+        let text = t.ui.app.panes[&0].screen().contents();
+        text.contains("\n160\n") && text.trim_end().ends_with('$')
+    });
     t.ui.handle(Msg::Cleared);
     t.until("only a prompt left, on top", |t| {
         let s = t.ui.app.panes[&0].screen();
