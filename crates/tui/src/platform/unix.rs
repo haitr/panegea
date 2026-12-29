@@ -15,7 +15,7 @@ use ratatui::crossterm::{execute, terminal};
 use std::io::stdout;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::SyncSender;
-use tui_workspace_core::action::ModKey;
+use panegea_core::action::ModKey;
 
 /// The keyboard protocol is on, so `restore` must turn it off.
 static PROTOCOL: AtomicBool = AtomicBool::new(false);

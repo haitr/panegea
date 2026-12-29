@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::SyncSender;
 use std::thread;
 use std::time::Duration;
-use tui_workspace_core::action::ModKey;
+use panegea_core::action::ModKey;
 use windows_sys::Win32::System::Console::{
     CHAR_INFO, CONSOLE_SCREEN_BUFFER_INFO, COORD, GetConsoleScreenBufferInfo, GetStdHandle, ReadConsoleOutputW,
     SMALL_RECT, STD_OUTPUT_HANDLE,

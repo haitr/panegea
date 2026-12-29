@@ -1,4 +1,4 @@
-//! The layouts `workspace init` offers. What is previewed is the very text that gets written.
+//! The layouts `panegea init` offers. What is previewed is the very text that gets written.
 use crate::layout::Node;
 use anyhow::{Context, Result};
 
@@ -43,7 +43,7 @@ children = [
     },
 ];
 
-/// What `workspace` runs when there is no layout file and the user does not want one.
+/// What `panegea` runs when there is no layout file and the user does not want one.
 pub const DEFAULT: &Template = &ALL[0];
 
 impl Template {

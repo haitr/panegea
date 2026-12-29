@@ -8,7 +8,7 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-tui-workspace-core = { path = "crates/core" }
+panegea-core = { path = "crates/core" }
 anyhow = "1.0.105"
 portable-pty = "0.9"
 ratatui = { version = "0.30", features = ["serde"] }

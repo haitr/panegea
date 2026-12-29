@@ -108,11 +108,11 @@ pub struct Config {
     start: PathBuf,
 }
 
-/// `$XDG_CONFIG_HOME/tui-workspace`, falling back to `~/.config/tui-workspace`.
+/// `$XDG_CONFIG_HOME/panegea`, falling back to `~/.config/panegea`.
 pub fn user_dir() -> Option<PathBuf> {
     let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let base = var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME").or_else(|| var("USERPROFILE"))?.join(".config")))?;
-    Some(base.join("tui-workspace"))
+    Some(base.join("panegea"))
 }
 
 /// Tables merge recursively; any other value in `over` replaces the one in `base`.
@@ -176,7 +176,7 @@ impl Base {
     }
 }
 
-/// What `workspace init` needs to know before there is a layout.
+/// What `panegea init` needs to know before there is a layout.
 pub struct Project {
     pub file: PathBuf,
     /// Neither the file nor a layout named in config.toml is there to open.
@@ -234,7 +234,7 @@ impl Config {
             if hint && let Some(u) = user {
                 msg += &format!("  `layout = \"<name>\"` in {}\n", u.join("config.toml").display());
             }
-            bail!("{msg}\n`workspace init` writes a {project} for you. Sample:\n\n{SAMPLE}\n");
+            bail!("{msg}\n`panegea init` writes a {project} for you. Sample:\n\n{SAMPLE}\n");
         }
         merge(&mut table, read(&file)?);
         Self::from_table(table, file.parent().unwrap_or(start), start).with_context(|| file.display().to_string())
@@ -331,7 +331,7 @@ mod tests {
 
     #[test]
     fn lookup_order() {
-        let root = std::env::temp_dir().join(format!("tui-workspace-cfg-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("panegea-cfg-{}", std::process::id()));
         let (proj, user) = (root.join("proj"), root.join("user"));
         std::fs::create_dir_all(proj.join("sub")).unwrap();
         std::fs::create_dir_all(user.join("layouts")).unwrap();
@@ -340,17 +340,17 @@ mod tests {
             load(arg.map_or(Source::Project, |n| Source::Named(n.into()))).map(|c| c.layout.name.unwrap())
         };
         let project = || Project::find(&proj, Some(&user)).unwrap();
-        assert_eq!((project().file, project().has_shell, project().missing), (proj.join(".workspace.toml"), false, true));
+        assert_eq!((project().file, project().has_shell, project().missing), (proj.join(".panegea.toml"), false, true));
 
         let e = format!("{:#}", name(None).unwrap_err());
-        assert!(e.contains(".workspace.toml") && e.contains("workspace init") && e.contains("config.toml") && e.contains("Sample"), "{e}");
+        assert!(e.contains(".panegea.toml") && e.contains("panegea init") && e.contains("config.toml") && e.contains("Sample"), "{e}");
         std::fs::write(user.join("config.toml"), "layout = \"work\"\nshell = \"sh\"\nscrollback = 5").unwrap();
         assert!(format!("{:#}", name(None).unwrap_err()).contains("work.toml"));
         assert!(!project().missing, "a layout is named, so its absence is an error");
         assert_eq!(load(Source::Text("[layout]\nname = \"text\"".into())).unwrap().scrollback, 5, "config.toml applies");
         std::fs::write(user.join("layouts/work.toml"), "[layout]\nname = \"user\"").unwrap();
         assert_eq!(name(None).unwrap(), "user");
-        std::fs::write(proj.join(".workspace.toml"), "[layout]\nname = \"project\"\ncwd = \"sub\"").unwrap();
+        std::fs::write(proj.join(".panegea.toml"), "[layout]\nname = \"project\"\ncwd = \"sub\"").unwrap();
         assert_eq!(name(None).unwrap(), "project", "the project file wins");
         assert_eq!(name(Some("work")).unwrap(), "user", "the command line wins");
         let c = load(Source::Project).unwrap();

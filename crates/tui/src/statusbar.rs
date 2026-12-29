@@ -4,8 +4,8 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
-use tui_workspace_core::action::{Action, Dir};
-use tui_workspace_core::app::App;
+use panegea_core::action::{Action, Dir};
+use panegea_core::app::App;
 
 /// Related commands, shown as one entry in the bar and in the help.
 pub struct Command {

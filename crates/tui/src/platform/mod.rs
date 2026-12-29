@@ -4,7 +4,7 @@
 //! - `setup`, `restore`: terminal modes on top of raw mode and the alternate screen.
 //! - `watch`: starts whatever must run beside the input thread.
 //! - `read_input`: the input thread; sends key, paste and mouse events, and `Msg::ModTap` where taps arrive as keys.
-//! - `detect_shell`: program and arguments that `workspace init` writes when the user config sets no shell.
+//! - `detect_shell`: program and arguments that `panegea init` writes when the user config sets no shell.
 //!
 //! What depends on the terminal program instead is in `hosts`.
 use crate::Msg;

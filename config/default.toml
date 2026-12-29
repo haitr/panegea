@@ -1,6 +1,6 @@
-# Built-in defaults. Override any of them in ~/.config/tui-workspace/config.toml, a layout file or
-# ./.workspace.toml; tables merge, the most specific file wins.
-file = ".workspace.toml"  # the project file's name; only config.toml can change it
+# Built-in defaults. Override any of them in ~/.config/panegea/config.toml, a layout file or
+# ./.panegea.toml; tables merge, the most specific file wins.
+file = ".panegea.toml"  # the project file's name; only config.toml can change it
 theme = "tokyo-night"     # borders, status bar and popups; panel content keeps the program's own colors
 scrollback = 10000        # lines kept per panel
 

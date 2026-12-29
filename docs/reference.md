@@ -7,14 +7,14 @@ Opens a set of terminal panels described in a TOML file, all inside one terminal
 ```
 ./ops.sh run              # debug build, run in the current folder
 ./ops.sh install          # release build into ~/.cargo/bin
-workspace init            # choose a layout, save it as ./.workspace.toml and open it
-workspace                 # ./.workspace.toml, else the layout named in the user config, else asks
-workspace work            # ~/.config/tui-workspace/layouts/work.toml
-workspace -f some/x.toml  # any layout file
+panegea init              # choose a layout, save it as ./.panegea.toml and open it
+panegea                   # ./.panegea.toml, else the layout named in the user config, else asks
+panegea work              # ~/.config/panegea/layouts/work.toml
+panegea -f some/x.toml    # any layout file
 cargo test --workspace
 ```
 
-Starting it runs the commands in the project file, so read a `.workspace.toml` you did not write first.
+Starting it runs the commands in the project file, so read a `.panegea.toml` you did not write first.
 
 ## Layout file
 
@@ -36,10 +36,10 @@ children = [
 - A panel takes `name`, `cmd`, `cwd` (relative to the file) and `shell`, all optional.
 - `cmd` is typed into the shell, so when it ends you are back at the prompt.
 - Tabs: `split = "tabs"` at the root, each child with a `title`.
-- Every setting in `config/default.toml` can be overridden here or in `~/.config/tui-workspace/config.toml`.
-- `file = "name.toml"` in that config.toml, and only there, changes the name `.workspace.toml`.
-- `workspace init` writes the shell it finds (Git Bash, else PowerShell; `$SHELL` outside Windows) unless config.toml sets one.
-- Without any layout, `workspace` asks: create a file (`init`), or run the default, two columns, without saving it.
+- Every setting in `config/default.toml` can be overridden here or in `~/.config/panegea/config.toml`.
+- `file = "name.toml"` in that config.toml, and only there, changes the name `.panegea.toml`.
+- `panegea init` writes the shell it finds (Git Bash, else PowerShell; `$SHELL` outside Windows) unless config.toml sets one.
+- Without any layout, `panegea` asks: create a file (`init`), or run the default, two columns, without saving it.
 
 ## Keys
 

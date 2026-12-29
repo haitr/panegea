@@ -57,7 +57,7 @@ jobs:
       run:
         shell: bash
     env:
-      NAME: workspace-${{ needs.plan.outputs.tag }}-${{ matrix.target }}
+      NAME: panegea-${{ needs.plan.outputs.tag }}-${{ matrix.target }}
       EXE: ${{ matrix.os == 'windows-latest' && '.exe' || '' }} # `runner` is not available in job-level env
     steps:
       - uses: actions/checkout@v7
@@ -73,7 +73,7 @@ jobs:
         run: |
           mkdir -p dist "$NAME"
           cp README.md LICENSE "$NAME/"
-          cp "target/${{ matrix.target }}/release/tui-workspace$EXE" "$NAME/workspace$EXE" # short name to type
+          cp "target/${{ matrix.target }}/release/panegea$EXE" "$NAME/"
           if [ "$RUNNER_OS" = Windows ]; then
             7z a "dist/$NAME.zip" "$NAME" > /dev/null
           else
@@ -97,6 +97,6 @@ jobs:
           merge-multiple: true
       - name: Create release
         run: |
-          (cd dist && sha256sum workspace-* > SHA256SUMS)
+          (cd dist && sha256sum panegea-* > SHA256SUMS)
           gh release create "$TAG" dist/* --title "$TAG" --generate-notes --target "$GITHUB_SHA" \
             ${{ inputs.prerelease && '--prerelease' || '' }}

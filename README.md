@@ -1,11 +1,11 @@
-# 🪟 tui-workspace
+# 🪟 panegea
 
 **Your whole dev setup in one terminal window, from one TOML file.**
 
-![Typing workspace opens every panel; Ctrl+Shift and a key jumps to one or maximizes it](docs/demo.svg)
+![Typing panegea opens every panel; Ctrl+Shift and a key jumps to one or maximizes it](docs/demo.svg)
 
 ```toml
-# .workspace.toml
+# .panegea.toml
 shell = ["C:/Program Files/Git/bin/bash.exe", "--login", "-i"]
 
 [layout]
@@ -19,18 +19,18 @@ children = [
 ]
 ```
 
-Type `workspace`. Every panel opens and starts its command.
+Type `panegea`. Every panel opens and starts its command.
 
 ## 🚀 Get started
 
 Needs Rust and Bash (Git Bash on Windows).
 
 ```sh
-git clone https://github.com/haitr/tui-workspace
-cd tui-workspace && ./ops.sh install
+git clone https://github.com/haitr/panegea
+cd panegea && ./ops.sh install
 
 cd ~/my-project
-workspace init    # pick a layout, save it, open it
+panegea init    # pick a layout, save it, open it
 ```
 
 ## ✨ Features
@@ -49,7 +49,7 @@ Tap **Ctrl+Shift**, then one key:
 ## 💡 Good to know
 
 - 💻 Used on Windows Terminal and on Ghostty (Linux). macOS compiles but is untested.
-- ⚠️ Opening a workspace runs its commands, so read a `.workspace.toml` you did not write.
+- ⚠️ Opening a layout runs its commands, so read a `.panegea.toml` you did not write.
 
 📖 [Full reference](docs/reference.md) · ⚙️ [All settings](config/default.toml)
 

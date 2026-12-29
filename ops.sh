@@ -21,8 +21,8 @@ if [ -n "$chain" ]; then run_step; exit 0; fi
 root="$(cd "$(dirname "$0")" && pwd)"
 manifest="$root/Cargo.toml"
 case "$(uname -s)" in
-  MINGW* | MSYS* | CYGWIN*) exe=tui-workspace.exe command=workspace.exe ;;
-  *) exe=tui-workspace command=workspace ;;
+  MINGW* | MSYS* | CYGWIN*) exe=panegea.exe ;;
+  *) exe=panegea ;;
 esac
 
 usage() { sed -n '2,8p' "$0" | sed 's/^# //'; }
@@ -61,10 +61,10 @@ case "$cmd" in
     dest="${CARGO_INSTALL_ROOT:-${CARGO_HOME:-$HOME/.cargo}}/bin"
     mkdir -p "$dest"
     # A running program cannot be overwritten, but it can be renamed.
-    if [ -e "$dest/$command" ]; then mv "$dest/$command" "$dest/$command.old.$$"; fi
-    cp "$root/.install/bin/$exe" "$dest/$command" # short name to type
-    rm -f "$dest/$command".old.* 2>/dev/null || true # Windows keeps running ones; the next install removes them
-    echo "installed: $dest/$command"
+    if [ -e "$dest/$exe" ]; then mv "$dest/$exe" "$dest/$exe.old.$$"; fi
+    cp "$root/.install/bin/$exe" "$dest/$exe"
+    rm -f "$dest/$exe".old.* 2>/dev/null || true # Windows keeps running ones; the next install removes them
+    echo "installed: $dest/$exe"
     ;;
   usage | "") usage ;;
   *)

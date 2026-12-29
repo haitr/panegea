@@ -6,10 +6,10 @@ use ratatui::layout::{Constraint, Flex, Layout, Margin, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState};
-use tui_workspace_core::app::{App, Popup, inner};
-use tui_workspace_core::layout::PaneId;
-use tui_workspace_core::pane::Pane;
-use tui_workspace_core::select::top;
+use panegea_core::app::{App, Popup, inner};
+use panegea_core::layout::PaneId;
+use panegea_core::pane::Pane;
+use panegea_core::select::top;
 
 /// Window split into (panels, status bar).
 pub fn areas(area: Rect) -> (Rect, Rect) {

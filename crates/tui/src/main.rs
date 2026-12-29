@@ -1,5 +1,5 @@
-//! `workspace [layout | init | -f file]` (installed name): opens the panels described in a TOML file. This file owns the terminal and the event
-//! loop; state lives in `tui_workspace_core::app`.
+//! `panegea [layout | init | -f file]`: opens the panels described in a TOML file. This file owns the terminal and the event
+//! loop; state lives in `panegea_core::app`.
 mod anim;
 mod draw;
 mod hosts;
@@ -20,10 +20,10 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tui_workspace_core::app::App;
-use tui_workspace_core::config::{Config, Project, Source, user_dir};
-use tui_workspace_core::pane::PaneEvent;
-use tui_workspace_core::template;
+use panegea_core::app::App;
+use panegea_core::config::{Config, Project, Source, user_dir};
+use panegea_core::pane::PaneEvent;
+use panegea_core::template;
 
 enum Msg {
     Input(Event),
@@ -39,12 +39,12 @@ const BATCH: Duration = Duration::from_millis(12);
 
 const USAGE: &str = "\
 Usage:
-  workspace              open ./.workspace.toml, else the layout set in the user config.toml, else ask
-  workspace <layout>     open a layout from the user config folder
-  workspace -f <file>    open any layout file
-  workspace init         choose a layout, save it as ./.workspace.toml and open it
+  panegea                open ./.panegea.toml, else the layout set in the user config.toml, else ask
+  panegea <layout>       open a layout from the user config folder
+  panegea -f <file>      open any layout file
+  panegea init           choose a layout, save it as ./.panegea.toml and open it
 
-`file = \"...\"` in the user config.toml changes the name .workspace.toml.";
+`file = \"...\"` in the user config.toml changes the name .panegea.toml.";
 
 #[derive(Debug, PartialEq)]
 enum Command {
@@ -77,7 +77,7 @@ fn main() {
         }
     };
     if let Err(e) = result {
-        eprintln!("workspace: {e:#}");
+        eprintln!("panegea: {e:#}");
         std::process::exit(1);
     }
 }

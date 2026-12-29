@@ -1,11 +1,11 @@
 [package]
-name = "tui-workspace"
+name = "panegea"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-tui-workspace-core.workspace = true
+panegea-core.workspace = true
 anyhow.workspace = true
 ratatui.workspace = true
 vt100.workspace = true

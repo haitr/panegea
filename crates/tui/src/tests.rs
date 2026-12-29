@@ -4,8 +4,8 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, ModifierKeyCode, MouseEvent};
 use std::sync::mpsc::channel;
-use tui_workspace_core::app::Popup;
-use tui_workspace_core::layout::PaneId;
+use panegea_core::app::Popup;
+use panegea_core::layout::PaneId;
 
 const SIZE: (u16, u16) = (100, 30);
 
@@ -252,7 +252,7 @@ fn mouse() {
     t.mouse(Drag(left), 8, y);
     assert_eq!(t.ui.app.focus(), 0);
     t.mouse(Up(left), 8, y);
-    assert_eq!(t.ui.app.take_clipboard(), [tui_workspace_core::select::base64(b"start-42")]);
+    assert_eq!(t.ui.app.take_clipboard(), [panegea_core::select::base64(b"start-42")]);
 
     // wheel shows history, typing returns
     t.typing("\nseq 100 160\n"); // Enter first: see exit_codes_close_or_keep

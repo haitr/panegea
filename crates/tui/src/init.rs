@@ -1,4 +1,4 @@
-//! The questions of `workspace init` and of `workspace` without a layout: a list with a preview, drawn below the prompt instead of over the whole window.
+//! The questions of `panegea init` and of `panegea` without a layout: a list with a preview, drawn below the prompt instead of over the whole window.
 use anyhow::{Result, bail};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::crossterm::terminal::disable_raw_mode;
@@ -8,10 +8,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Padding, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame, TerminalOptions, Viewport};
 use std::io::{IsTerminal, stdin, stdout};
-use tui_workspace_core::config::Project;
-use tui_workspace_core::layout::{Node, Tree};
-use tui_workspace_core::template::{self, Template};
-use tui_workspace_core::theme::Styles;
+use panegea_core::config::Project;
+use panegea_core::layout::{Node, Tree};
+use panegea_core::template::{self, Template};
+use panegea_core::theme::Styles;
 
 /// Rows and columns used at most, whatever the window's size.
 const HEIGHT: u16 = 19;
@@ -23,7 +23,7 @@ const PREVIEW: u16 = 30;
 /// What to do when there is no layout to open.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Missing {
-    /// Go on with `workspace init`.
+    /// Go on with `panegea init`.
     Create,
     /// Run the default layout; nothing is saved.
     Default,
@@ -241,7 +241,7 @@ mod tests {
     use ratatui::{Terminal, backend::TestBackend};
 
     fn project(exists: bool) -> Project {
-        let file = if exists { concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml") } else { "no/such/.workspace.toml" };
+        let file = if exists { concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml") } else { "no/such/.panegea.toml" };
         Project { file: file.into(), missing: !exists, has_shell: false, styles: Styles::default() }
     }
 
@@ -260,7 +260,7 @@ mod tests {
         let project = project(false);
         let mut p = Picker::layouts(&project).unwrap();
         let s = screen(&p, 80);
-        assert!(s.contains("Which layout should .workspace.toml") && s.contains("❯ 1. 2 columns"), "{s}");
+        assert!(s.contains("Which layout should .panegea.toml") && s.contains("❯ 1. 2 columns"), "{s}");
         let wide = screen(&p, 200);
         assert!(wide.lines().all(|l| l.trim_matches('"').trim_end().chars().count() <= WIDTH.into()), "{wide}");
         assert!(s.contains("│  ╭ left "), "the preview has a box with padding\n{s}");
@@ -283,7 +283,7 @@ mod tests {
         let mut p = Picker::missing(&project).unwrap();
         assert_eq!(p.items.len(), Missing::ALL.len());
         let s = screen(&p, 80);
-        assert!(s.contains("There is no .workspace.toml") && s.contains("❯ 1. Create a file") && s.contains("Choose a layout"), "{s}");
+        assert!(s.contains("There is no .panegea.toml") && s.contains("❯ 1. Create a file") && s.contains("Choose a layout"), "{s}");
         press(&mut p, KeyCode::Down);
         let s = screen(&p, 80);
         assert!(s.contains("❯ 2. Run the default") && s.contains(" left ") && s.contains(" right "), "{s}");

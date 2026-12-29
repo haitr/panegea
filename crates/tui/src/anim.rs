@@ -5,7 +5,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier};
 use std::f32::consts::TAU;
 use std::time::Duration;
-use tui_workspace_core::config::Animation;
+use panegea_core::config::Animation;
 
 /// Time between frames while Mod mode is on.
 pub const FRAME: Duration = Duration::from_millis(50);
