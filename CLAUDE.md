@@ -1,7 +1,7 @@
 # tui-workspace
 
 Terminal panels from a TOML file, drawn by ratatui, one shell per panel. Structure follows `../git-dang` (core without drawing,
-frontend apart), but as a single exe. Usage and keys: `README.md`. Every setting: `config/default.toml`.
+frontend apart), but as a single exe. Usage and keys: `docs/reference.md`; `README.md` is only the short pitch. Every setting: `config/default.toml`.
 
 ## Memory
 Project memory lives in this repo's `MEMORY.md`, not in `~/.claude/projects/*/memory`. Read it at session start; add or update one
