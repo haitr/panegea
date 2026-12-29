@@ -1,18 +1,8 @@
-# tui-workspace
+# 🪟 tui-workspace
 
 **Your whole dev setup in one terminal window, from one TOML file.**
 
-```
-╭ server ──────────────╮╭ claude ──────────────────────────╮
-│ $ npm run dev        ││ $ claude                         │
-│ ready on :3000       ││ > fix the login bug              │
-│                      ││                                  │
-╰──────────────────────╯│                                  │
-╭ shell ───────────────╮│                                  │
-│ $ git status         ││                                  │
-│                      ││                                  │
-╰──────────────────────╯╰──────────────────────────────────╯
-```
+![Typing workspace opens every panel; Ctrl+Shift and a key jumps to one or maximizes it](docs/demo.svg)
 
 ```toml
 # .workspace.toml
@@ -31,7 +21,7 @@ children = [
 
 Type `workspace`. Every panel opens and starts its command.
 
-## Get started
+## 🚀 Get started
 
 Needs Rust and Bash (Git Bash on Windows).
 
@@ -43,22 +33,22 @@ cd ~/my-project
 workspace init    # pick a layout, save it, open it
 ```
 
-## Features
+## ✨ Features
 
-- **Real shells:** when a command ends, you are back at its prompt
-- **Live layout:** split, resize, maximize and close panels as you work
-- **Mouse:** hover to focus, drag to copy, drag a border to resize
-- **Tabs, themes and animated borders**, all set in TOML
+- 🐚 **Real shells:** when a command ends, you are back at its prompt
+- 🧩 **Live layout:** split, resize, maximize and close panels as you work
+- 🖱️ **Mouse:** hover to focus, drag to copy, drag a border to resize
+- 🎨 **Tabs, themes and animated borders**, all set in TOML
 
-## Keys
+## ⌨️ Keys
 
 Tap **Ctrl+Shift**, then one key:
 
 `1`-`9` focus · `z` maximize · `\` `-` split · arrows resize · `x` close · `?` help · `q` quit
 
-## Good to know
+## 💡 Good to know
 
-- Used on Windows Terminal and on Ghostty (Linux). macOS compiles but is untested.
-- Opening a workspace runs its commands, so read a `.workspace.toml` you did not write.
+- 💻 Used on Windows Terminal and on Ghostty (Linux). macOS compiles but is untested.
+- ⚠️ Opening a workspace runs its commands, so read a `.workspace.toml` you did not write.
 
-[Full reference](docs/reference.md) · [All settings](config/default.toml)
+📖 [Full reference](docs/reference.md) · ⚙️ [All settings](config/default.toml)
