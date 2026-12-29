@@ -32,7 +32,7 @@ crates/core/          lib: no drawing, no terminal IO
   template.rs  layouts offered by `workspace init`
 crates/tui/           bin
   main.rs      command line, terminal setup, input thread (paste bursts), event loop
-  init.rs      inline layout picker of `workspace init`; reads keys itself, before the input thread exists
+  init.rs      inline picker of `workspace init` and of `workspace` without a layout; reads keys itself, before the input thread exists
   draw.rs      boxes, terminal cells, scrollbar, popups
   anim.rs      all Mod mode animations
   statusbar.rs bottom row: tabs, or key hints in Mod mode

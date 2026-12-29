@@ -141,6 +141,8 @@ pub enum Source {
     Named(String),
     /// Any file; a relative path starts at the current folder.
     File(PathBuf),
+    /// A layout file's text that is on no disk; relative `cwd`s start at the current folder.
+    Text(String),
 }
 
 /// The built-in defaults with the user's config.toml on top.
@@ -177,6 +179,8 @@ impl Base {
 /// What `workspace init` needs to know before there is a layout.
 pub struct Project {
     pub file: PathBuf,
+    /// Neither the file nor a layout named in config.toml is there to open.
+    pub missing: bool,
     /// The user's config.toml sets a shell, so the file needs none.
     pub has_shell: bool,
     pub styles: Styles,
@@ -184,11 +188,17 @@ pub struct Project {
 
 impl Project {
     pub fn find(start: &Path, user: Option<&Path>) -> Result<Self> {
-        let Base { mut table, file, .. } = Base::read(user)?;
+        let Base { mut table, file, layout } = Base::read(user)?;
+        let file = start.join(file);
         let mut take = |k| table.remove(k).with_context(|| format!("no `{k}`"));
         let theme: ThemeName = take("theme")?.try_into().context("theme")?;
         let overrides: HashMap<String, Style> = take("theme_overrides")?.try_into().context("theme_overrides")?;
-        Ok(Self { file: start.join(file), has_shell: table.contains_key("shell"), styles: Styles::new(theme, &overrides) })
+        Ok(Self {
+            missing: layout.is_none() && !file.is_file(),
+            file,
+            has_shell: table.contains_key("shell"),
+            styles: Styles::new(theme, &overrides),
+        })
     }
 }
 
@@ -208,6 +218,10 @@ impl Config {
                     bail!("no such layout file: {}", p.display());
                 }
                 (p, false)
+            }
+            Source::Text(text) => {
+                merge(&mut table, text.parse()?);
+                return Self::from_table(table, start, start);
             }
             Source::Named(n) => (in_layouts(&n)?, false),
             Source::Project => match layout {
@@ -326,12 +340,14 @@ mod tests {
             load(arg.map_or(Source::Project, |n| Source::Named(n.into()))).map(|c| c.layout.name.unwrap())
         };
         let project = || Project::find(&proj, Some(&user)).unwrap();
-        assert_eq!((project().file, project().has_shell), (proj.join(".workspace.toml"), false));
+        assert_eq!((project().file, project().has_shell, project().missing), (proj.join(".workspace.toml"), false, true));
 
         let e = format!("{:#}", name(None).unwrap_err());
         assert!(e.contains(".workspace.toml") && e.contains("workspace init") && e.contains("config.toml") && e.contains("Sample"), "{e}");
         std::fs::write(user.join("config.toml"), "layout = \"work\"\nshell = \"sh\"\nscrollback = 5").unwrap();
         assert!(format!("{:#}", name(None).unwrap_err()).contains("work.toml"));
+        assert!(!project().missing, "a layout is named, so its absence is an error");
+        assert_eq!(load(Source::Text("[layout]\nname = \"text\"".into())).unwrap().scrollback, 5, "config.toml applies");
         std::fs::write(user.join("layouts/work.toml"), "[layout]\nname = \"user\"").unwrap();
         assert_eq!(name(None).unwrap(), "user");
         std::fs::write(proj.join(".workspace.toml"), "[layout]\nname = \"project\"\ncwd = \"sub\"").unwrap();

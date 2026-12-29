@@ -8,7 +8,7 @@ Opens a set of terminal panels described in a TOML file, all inside one terminal
 ./ops.sh run              # debug build, run in the current folder
 ./ops.sh install          # release build into ~/.cargo/bin
 workspace init            # choose a layout, save it as ./.workspace.toml and open it
-workspace                 # ./.workspace.toml, else the layout named in the user config
+workspace                 # ./.workspace.toml, else the layout named in the user config, else asks
 workspace work            # ~/.config/tui-workspace/layouts/work.toml
 workspace -f some/x.toml  # any layout file
 cargo test --workspace
@@ -39,6 +39,7 @@ children = [
 - Every setting in `config/default.toml` can be overridden here or in `~/.config/tui-workspace/config.toml`.
 - `file = "name.toml"` in that config.toml, and only there, changes the name `.workspace.toml`.
 - `workspace init` writes the shell it finds (Git Bash, else PowerShell; `$SHELL` outside Windows) unless config.toml sets one.
+- Without any layout, `workspace` asks: create a file (`init`), or run the default, two columns, without saving it.
 
 ## Keys
 

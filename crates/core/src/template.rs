@@ -43,6 +43,9 @@ children = [
     },
 ];
 
+/// What `workspace` runs when there is no layout file and the user does not want one.
+pub const DEFAULT: &Template = &ALL[0];
+
 impl Template {
     pub fn node(&self) -> Result<Node> {
         let mut table: toml::Table = self.layout.parse()?;

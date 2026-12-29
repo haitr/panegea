@@ -8,7 +8,7 @@
 - Mod key = a tap of Ctrl+Shift, not held; then a plain key. Why: plain digits belong to programs (Claude menus, shells), Ctrl+Space is taken, a lone Alt was not wanted.
 - Mod mode ends after one command, resize and animation cycling (`a`, not saved) excepted; `sticky` changes that.
 - Mod mode shows a border animation (all kinds in `anim.rs`, picked in TOML) and lights up the permanent status bar.
-- The shell must be set in the TOML; no built-in default. No TOML = error with a sample.
+- The shell must be set in the TOML; no built-in default. No TOML = `workspace` asks: create one through init, or run the default (2 columns) unsaved with a preview (user's choice, 2026-12-29); without a terminal, an error with a sample.
 - Shell exit 0 closes the panel, another code keeps it. Bordered boxes. Hover focuses. Live splits are not saved.
 
 - The terminal's own clear (Windows Terminal ClearBuffer) clears only the focused panel: `platform/windows.rs` polls whether our left border vanished from the console buffer, then the rest is redrawn. Why: terminals send no event for it, and the user wanted the clear caught, not the key (a keyboard hook was built and dropped).

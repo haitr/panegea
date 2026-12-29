@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 use tui_workspace_core::app::App;
 use tui_workspace_core::config::{Config, Project, Source, user_dir};
 use tui_workspace_core::pane::PaneEvent;
+use tui_workspace_core::template;
 
 enum Msg {
     Input(Event),
@@ -38,7 +39,7 @@ const BATCH: Duration = Duration::from_millis(12);
 
 const USAGE: &str = "\
 Usage:
-  workspace              open ./.workspace.toml, else the layout set in the user config.toml
+  workspace              open ./.workspace.toml, else the layout set in the user config.toml, else ask
   workspace <layout>     open a layout from the user config folder
   workspace -f <file>    open any layout file
   workspace init         choose a layout, save it as ./.workspace.toml and open it
@@ -67,7 +68,7 @@ fn parse(args: &[&str]) -> Option<Command> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match parse(&args.iter().map(String::as_str).collect::<Vec<_>>()) {
-        Some(Command::Open(source)) => start(source),
+        Some(Command::Open(source)) => open(source),
         Some(Command::Init) => init(),
         Some(Command::Help) => return println!("{USAGE}"),
         None => {
@@ -81,13 +82,32 @@ fn main() {
     }
 }
 
+/// The shell a layout must name itself, as the user's config.toml has none.
+fn missing_shell(project: &Project) -> Option<Vec<String>> {
+    (!project.has_shell).then(platform::detect_shell)
+}
+
+/// Opens a layout; without any, asks whether to create one. Without a terminal to ask in, `start` reports the error.
+fn open(source: Source) -> Result<()> {
+    if source == Source::Project && init::can_ask() {
+        let project = Project::find(&std::env::current_dir()?, user_dir().as_deref())?;
+        if project.missing {
+            return match init::ask_missing(&project)? {
+                Some(init::Missing::Create) => init(),
+                Some(init::Missing::Default) => start(Source::Text(template::DEFAULT.file(missing_shell(&project)))),
+                None => Ok(()),
+            };
+        }
+    }
+    start(source)
+}
+
 /// Lets the user choose a layout, writes the project file and opens it.
 fn init() -> Result<()> {
     let project = Project::find(&std::env::current_dir()?, user_dir().as_deref())?;
     let Some(template) = init::pick(&project)? else { return Ok(()) };
-    let shell = (!project.has_shell).then(platform::detect_shell);
     let file = project.file.display();
-    std::fs::write(&project.file, template.file(shell)).with_context(|| format!("writing {file}"))?;
+    std::fs::write(&project.file, template.file(missing_shell(&project))).with_context(|| format!("writing {file}"))?;
     println!("Wrote {file}");
     start(Source::Project)
 }

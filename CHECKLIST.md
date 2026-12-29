@@ -5,6 +5,7 @@ Start with `./ops.sh run init` in an empty folder, later `./ops.sh run`.
 **Layout picker**
 - [ ] With the prompt on the window's last row: list and preview show, arrows change the preview
 - [ ] Esc leaves no trace and the shell takes keys normally
+- [ ] `./ops.sh run` without a layout file asks; "Run the default" opens two columns and writes no file
 - [ ] Enter opens the panels, and the first one takes keys
 
 **Mod mode**
