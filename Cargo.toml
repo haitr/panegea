@@ -5,6 +5,7 @@ members = ["crates/core", "crates/tui"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 
 [workspace.dependencies]
 tui-workspace-core = { path = "crates/core" }

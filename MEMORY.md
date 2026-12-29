@@ -19,6 +19,7 @@
 - `size = "*"` takes the rest, quoted because TOML has no bare `*`. Why: the user does not want to make sizes add up to 100.
 - `workspace init`: inline picker that looks like Claude Code's question with preview (limited width, padded preview box; the user asked for exactly that; only panel names in it, no sizes, and templates carry no `cmd`), saves and launches, asks before overwriting, writes a detected shell only if the user config sets none (user's choices, 2026-12-29). Why the shell is written: there is still no built-in default, so it must be visible in the file.
 - `Cargo.lock` stays ignored by git. Why: the user's choice (2026-12-29), knowing that a fresh clone then builds with untested newer versions.
+- Releases are manual: bump `version` in the root `Cargo.toml`, push, `gh workflow run release`. Why: the user chose claude-code-session-manager's flow over building on every push (2026-12-29); no `--locked`, as `Cargo.lock` is not in git.
 - Mod hints that do not fit take a second row over the panels' last line, never more. Why: no program is resized, all hints stay visible (user's choice, 2026-12-29), and `watch_wiped` on Windows needs the left borders.
 
 ## Gotchas

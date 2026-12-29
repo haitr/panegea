@@ -1,0 +1,102 @@
+name: release
+
+# Manual only (Actions -> release -> Run workflow):
+#   - default: if the Cargo.toml version has no release yet, publish v<version>.
+#   - pre-release ticked: publish a numbered pre-release v<version>+<run number>.
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Numbered pre-release (v<version>+<run number>) instead of a proper release
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # create the release
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$PRERELEASE" = true ]; then
+            echo "tag=v$version+$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released; bump the version in Cargo.toml to release." >> "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu } # older glibc = runs on more distros
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      NAME: workspace-${{ needs.plan.outputs.tag }}-${{ matrix.target }}
+      EXE: ${{ matrix.os == 'windows-latest' && '.exe' || '' }} # `runner` is not available in job-level env
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo test --workspace
+      - run: cargo build --workspace --release --target ${{ matrix.target }}
+        env:
+          # Static C runtime on Windows, so the exe needs no VC++ redistributable.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+      - name: Package
+        run: |
+          mkdir -p dist "$NAME"
+          cp README.md LICENSE "$NAME/"
+          cp "target/${{ matrix.target }}/release/tui-workspace$EXE" "$NAME/workspace$EXE" # short name to type
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "dist/$NAME.zip" "$NAME" > /dev/null
+          else
+            tar czf "dist/$NAME.tar.gz" "$NAME"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        run: |
+          (cd dist && sha256sum workspace-* > SHA256SUMS)
+          gh release create "$TAG" dist/* --title "$TAG" --generate-notes --target "$GITHUB_SHA" \
+            ${{ inputs.prerelease && '--prerelease' || '' }}

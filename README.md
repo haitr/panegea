@@ -52,3 +52,7 @@ Tap **Ctrl+Shift**, then one key:
 - ⚠️ Opening a workspace runs its commands, so read a `.workspace.toml` you did not write.
 
 📖 [Full reference](docs/reference.md) · ⚙️ [All settings](config/default.toml)
+
+## 📄 License
+
+[MIT](LICENSE)
